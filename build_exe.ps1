@@ -121,8 +121,10 @@ $commonArgs = @(
     "--hidden-import", "comtypes.client",
     "--hidden-import", "comtypes.gen.UIAutomationClient",
     "--collect-submodules", "comtypes.gen",
-    "--exclude-module", "PySide6.QtWebEngineCore",
-    "--exclude-module", "PySide6.QtWebEngineWidgets",
+    # 新设备滑块验证要嵌入网页，不能再排除 WebEngine。
+    "--hidden-import", "PySide6.QtWebChannel",
+    "--hidden-import", "PySide6.QtWebEngineCore",
+    "--hidden-import", "PySide6.QtWebEngineWidgets",
     "--exclude-module", "PySide6.QtWebEngineQuick",
     "--exclude-module", "PySide6.Qt3DCore",
     "--exclude-module", "PySide6.Qt3DRender",
