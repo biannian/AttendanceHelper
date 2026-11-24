@@ -28,3 +28,6 @@ windows/logs/
 
 # 看板单独放在 desk_hub 仓库
 desk_hub/
+
+# iOS 脚本单独放在 attendance-helper-ios 仓库
+ios/
