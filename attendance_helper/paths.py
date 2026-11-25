@@ -77,8 +77,8 @@ DEFAULT_CONFIG_JSON = """{
   "near_minutes": 20,
   "remind_nodes_minutes": [60, 30, 20, 5, 0],
   "overtime_remind_minutes": 30,
-  "display_mode": "near",
-  "far_display": "today_normal",
+  "display_mode": "always",
+  "far_display": "full",
   "company_name": "iGroup China",
   "attendance": {
     "api_base": "https://api.hikiot.com/api-attendance/v1/statistics/v2/individual/single/daily",
