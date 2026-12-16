@@ -26,6 +26,8 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
+from .theme import apply_dialog_theme
+
 # 与登录页 MessageSafeValidate 一致的阿里云验证码参数
 _CAPTCHA_REGION = "cn"
 _CAPTCHA_PREFIX = "1jgloq"
@@ -146,12 +148,16 @@ class _CaptchaDialog(QDialog):
 
     def __init__(self) -> None:
         super().__init__()
+        self.setObjectName("CaptchaDialog")
+        apply_dialog_theme(self)
         # 滑块通过后的 captchaVerifyParam
         self.param = ""
         self.setWindowTitle("新设备安全验证")
-        self.resize(460, 360)
+        self.resize(600, 460)
         layout = QVBoxLayout(self)
-        layout.addWidget(QLabel("这台设备还未登记。完成验证后，短信验证码会发到登录手机。"))
+        intro = QLabel("这台设备还未登记。完成验证后，短信验证码会发到登录手机。")
+        intro.setObjectName("HintLabel")
+        layout.addWidget(intro)
         view = QWebEngineView(self)
         settings = view.settings()
         settings.setAttribute(QWebEngineSettings.WebAttribute.JavascriptEnabled, True)
