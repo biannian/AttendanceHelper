@@ -69,6 +69,7 @@ from ..display_strategy import (
 )
 from ..paths import CONFIG_PATH, ENV_PATH
 from .theme import apply_dialog_theme
+from .motion import fade_in_widget
 
 
 # 远离下班时显示
@@ -130,6 +131,9 @@ class SettingsDialog(QDialog):
         fun_scroll.setWidget(self._build_fun_tab())
         tabs.addTab(fun_scroll, "趣味")
         tabs.addTab(self._build_api_tab(), "接口 (config)")
+        tabs.currentChanged.connect(
+            lambda index: fade_in_widget(tabs.widget(index))
+        )
 
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Save
