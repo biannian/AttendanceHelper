@@ -189,10 +189,15 @@ class ScheduleStoreTest(unittest.TestCase):
 
         updated = dispatch_tool(
             "update_schedule_event",
-            {"event_id": event_id, "start_at": "2026-12-18 16:00"},
+            {
+                "event_id": event_id,
+                "start_at": "2026-12-18 16:00",
+                "reminder_minutes_before": None,
+            },
         )
         self.assertTrue(updated["ok"])
         self.assertEqual(updated["event"]["end_at"], "2026-12-18 17:00:00")
+        self.assertEqual(updated["event"]["reminder_minutes_before"], [15])
 
         cancelled = dispatch_tool(
             "cancel_schedule_event", {"event_id": event_id}
