@@ -230,7 +230,7 @@ def dispatch_tool(name: str, args: dict[str, Any]) -> Optional[dict[str, Any]]:
             ):
                 if key in args:
                     changes[key] = args[key]
-            if "reminder_minutes_before" in args:
+            if args.get("reminder_minutes_before") is not None:
                 changes["reminders"] = args["reminder_minutes_before"]
             result = schedule_service.update_event(int(event_id), **changes)
             if result is None:
