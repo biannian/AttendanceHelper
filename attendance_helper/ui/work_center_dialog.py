@@ -40,7 +40,7 @@ from .. import items_store, schedule_service, schedule_store
 from .schedule_event_dialog import ScheduleEventDialog
 
 
-from .theme import WORK_CENTER_QSS
+from .theme import COLORS, WORK_CENTER_QSS
 from .motion import fade_in_widget
 
 
@@ -216,9 +216,9 @@ class WorkCenterDialog(QDialog):
         header_layout.addWidget(self.btn_create, 0, Qt.AlignmentFlag.AlignVCenter)
 
         # Summary cards
-        self.metric_events = self._make_metric("当日安排", "0", "所选日期的日程", "#60A5FA")
-        self.metric_tasks = self._make_metric("待完成", "0", "尚未完成的待办", "#4FD1A5")
-        self.metric_next = self._make_metric("下一场", "--:--", "最近一条日程", "#A78BFA")
+        self.metric_events = self._make_metric("当日安排", "0", "所选日期的日程", COLORS["info"])
+        self.metric_tasks = self._make_metric("待完成", "0", "尚未完成的待办", COLORS["success"])
+        self.metric_next = self._make_metric("下一场", "--:--", "最近一条日程", COLORS["schedule"])
         metrics = QHBoxLayout()
         metrics.setSpacing(12)
         for card in (self.metric_events, self.metric_tasks, self.metric_next):
