@@ -49,6 +49,7 @@ QDialog, QWidget#AppSurface {
     font-size: 13px;
 }
 QDialog { background: #0B1220; }
+QDialog#ReminderToast { background: transparent; }
 QWidget { color: #E8EEF7; }
 QLabel { background: transparent; color: #E8EEF7; }
 QLabel#PageEyebrow {
