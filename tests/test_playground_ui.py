@@ -171,12 +171,13 @@ class PuzzleCardUiTest(unittest.TestCase):
         self._capture(popup, "puzzle-card")
         for title in ("点午饭", "带上充电器", "取快递"):
             create_item(title)
-        schedule_start = now + timedelta(minutes=30)
+        schedule_start = datetime.combine(now.date(), datetime.min.time())
         schedule_service.create_event(
             "产品规划会议",
             start_at=schedule_start.strftime("%Y-%m-%d %H:%M:%S"),
-            end_at=(schedule_start + timedelta(hours=1)).strftime("%Y-%m-%d %H:%M:%S"),
+            end_at=(schedule_start + timedelta(days=1)).strftime("%Y-%m-%d %H:%M:%S"),
             event_type="meeting",
+            all_day=True,
         )
         popup.update_summary(summary)
         self.assertEqual(popup._work_event_total, 1)
@@ -191,12 +192,13 @@ class PuzzleCardUiTest(unittest.TestCase):
     def test_work_center_combines_schedule_and_tasks_in_one_window(self) -> None:
         """工作中心同屏展示日程和待办，并在同一窗口内切换筛选。"""
         now = datetime.now()
-        schedule_start = now + timedelta(minutes=45)
+        schedule_start = datetime.combine(now.date(), datetime.min.time())
         schedule_service.create_event(
             "跨部门评审",
             start_at=schedule_start.strftime("%Y-%m-%d %H:%M:%S"),
-            end_at=(schedule_start + timedelta(hours=1)).strftime("%Y-%m-%d %H:%M:%S"),
+            end_at=(schedule_start + timedelta(days=1)).strftime("%Y-%m-%d %H:%M:%S"),
             event_type="meeting",
+            all_day=True,
         )
         create_item("整理接口文档")
 
