@@ -38,7 +38,7 @@ TYPE_COLORS = {
     "personal": QColor("#8B5CF6"),
 }
 STATUS_LABELS = {
-    "scheduled": "进行中/待开始",
+    "scheduled": "已安排",
     "completed": "已完成",
     "cancelled": "已取消",
 }
