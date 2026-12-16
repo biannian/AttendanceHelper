@@ -121,16 +121,11 @@ class SettingsDialog(QDialog):
 
         tabs = QTabWidget()
         tabs.setObjectName("SettingsTabs")
-        tabs.addTab(self._build_credentials_tab(), "凭据 (.env)")
-        tabs.addTab(self._build_business_tab(), "业务 (config)")
-        tabs.addTab(self._build_ai_tab(), "AI")
-        # 趣味选项按需滚动，不把整个设置窗口撑出屏幕。
-        fun_scroll = QScrollArea()
-        fun_scroll.setWidgetResizable(True)
-        fun_scroll.setFrameShape(QFrame.Shape.NoFrame)
-        fun_scroll.setWidget(self._build_fun_tab())
-        tabs.addTab(fun_scroll, "趣味")
-        tabs.addTab(self._build_api_tab(), "接口 (config)")
+        tabs.addTab(self._scroll_tab(self._build_credentials_tab()), "凭据 (.env)")
+        tabs.addTab(self._scroll_tab(self._build_business_tab()), "业务 (config)")
+        tabs.addTab(self._scroll_tab(self._build_ai_tab()), "AI")
+        tabs.addTab(self._scroll_tab(self._build_fun_tab()), "趣味")
+        tabs.addTab(self._scroll_tab(self._build_api_tab()), "接口 (config)")
         tabs.currentChanged.connect(
             lambda index: fade_in_widget(tabs.widget(index))
         )
@@ -151,6 +146,15 @@ class SettingsDialog(QDialog):
 
         self._load_values()
 
+    @staticmethod
+    def _scroll_tab(page: QWidget) -> QScrollArea:
+        """所有设置分页统一使用无边框滚动容器，避免小屏内容被截断。"""
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setWidget(page)
+        return scroll
+
     def _line(self, password: bool = False) -> QLineEdit:
         """创建行编辑框。"""
         edit = QLineEdit()
@@ -163,6 +167,9 @@ class SettingsDialog(QDialog):
         """凭据分页。"""
         w = QWidget()
         form = QFormLayout(w)
+        form.setContentsMargins(18, 18, 18, 18)
+        form.setHorizontalSpacing(18)
+        form.setVerticalSpacing(12)
         # 看板独立访问凭据，保存至业务配置供看板服务读取。
         # OLED 保护开关由看板读取，切换为无固定文字的动态场景。
         self.ck_hub_oled = QCheckBox("开启看板防烧屏模式")
@@ -212,6 +219,9 @@ class SettingsDialog(QDialog):
         """业务分页。"""
         w = QWidget()
         form = QFormLayout(w)
+        form.setContentsMargins(18, 18, 18, 18)
+        form.setHorizontalSpacing(18)
+        form.setVerticalSpacing(12)
         self.ed_company = self._line()
         self.sp_target = QDoubleSpinBox()
         self.sp_target.setRange(1.0, 16.0)
@@ -311,6 +321,9 @@ class SettingsDialog(QDialog):
         """
         w = QWidget()
         form = QFormLayout(w)
+        form.setContentsMargins(18, 18, 18, 18)
+        form.setHorizontalSpacing(18)
+        form.setVerticalSpacing(12)
         self.ed_ai_token = self._line(password=True)
         self.ed_ai_base = self._line()
         self.ed_ai_model = self._line()
@@ -368,6 +381,9 @@ class SettingsDialog(QDialog):
         """
         w = QWidget()
         form = QFormLayout(w)
+        form.setContentsMargins(18, 18, 18, 18)
+        form.setHorizontalSpacing(18)
+        form.setVerticalSpacing(12)
         self.ck_fun = QCheckBox("启用趣味功能")
         self.ck_pet = QCheckBox("启用托盘宠物")
         self.cb_pet = QComboBox()
@@ -574,6 +590,9 @@ class SettingsDialog(QDialog):
         """接口分页。"""
         w = QWidget()
         form = QFormLayout(w)
+        form.setContentsMargins(18, 18, 18, 18)
+        form.setHorizontalSpacing(18)
+        form.setVerticalSpacing(12)
         self.ed_att_api = self._line()
         self.ed_att_id = self._line()
         self.ed_att_app = self._line()
