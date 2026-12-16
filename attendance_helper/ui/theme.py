@@ -9,6 +9,7 @@ AttendanceHelper 全局设计系统。
 
 from __future__ import annotations
 
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QFont, QPalette
 from PySide6.QtWidgets import QApplication, QDialog, QWidget
 
@@ -470,5 +471,5 @@ def apply_dialog_theme(dialog: QDialog, *, object_name: str | None = None) -> No
     """为单独运行或测试创建的窗口安装同一主题。"""
     if object_name and not dialog.objectName():
         dialog.setObjectName(object_name)
-    dialog.setAttribute(dialog.WidgetAttribute.WA_StyledBackground, True)
+    dialog.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
     dialog.setStyleSheet(APP_QSS)
