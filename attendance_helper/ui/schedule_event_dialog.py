@@ -25,6 +25,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from .theme import WORK_CENTER_QSS
+
 
 class ScheduleEventDialog(QDialog):
     """手动创建或编辑一条个人日程。"""
@@ -35,6 +37,8 @@ class ScheduleEventDialog(QDialog):
         parent: Optional[QWidget] = None,
     ) -> None:
         super().__init__(parent)
+        self.setObjectName("ScheduleEventDialog")
+        self.setStyleSheet(WORK_CENTER_QSS)
         self._event = event or {}
         self.setWindowTitle("编辑日程" if event else "新建日程")
         self.setMinimumWidth(500)
