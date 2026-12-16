@@ -26,7 +26,7 @@ from PySide6.QtWidgets import (
 
 from .. import schedule_service, schedule_store
 from .schedule_event_dialog import ScheduleEventDialog
-from .theme import apply_dialog_theme
+from .theme import COLORS, apply_dialog_theme
 
 TYPE_LABELS = {
     "meeting": "会议",
@@ -34,9 +34,9 @@ TYPE_LABELS = {
     "personal": "个人",
 }
 TYPE_COLORS = {
-    "meeting": QColor("#2563EB"),
-    "work": QColor("#059669"),
-    "personal": QColor("#8B5CF6"),
+    "meeting": QColor(COLORS["accent"]),
+    "work": QColor(COLORS["success"]),
+    "personal": QColor(COLORS["schedule"]),
 }
 STATUS_LABELS = {
     "scheduled": "已安排",
@@ -62,7 +62,7 @@ class ScheduleDialog(QDialog):
         self.btn_next = QPushButton("›")
         self.btn_next.setFixedWidth(36)
         self.lbl_range = QLabel()
-        self.lbl_range.setStyleSheet("font-size:16px;font-weight:700;")
+        self.lbl_range.setObjectName("DateTitle")
         self.cb_view = QComboBox()
         self.cb_view.addItem("日视图", "day")
         self.cb_view.addItem("周视图", "week")
