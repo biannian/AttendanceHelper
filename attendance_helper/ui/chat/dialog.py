@@ -14,7 +14,6 @@ import threading
 from typing import Optional
 
 from PySide6.QtCore import QByteArray, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QPalette
 from PySide6.QtWidgets import (
     QDialog,
     QHBoxLayout,
@@ -34,6 +33,7 @@ from ...chat_store import (
 )
 from ...config import S, persist_chat_window_state
 from .style import CHAT_QSS, CONTENT_MAX_WIDTH
+from ..motion import fade_in_widget
 from .widgets import (
     AssistantMessageWidget,
     ChatComposer,
@@ -100,6 +100,7 @@ class ChatMessageList(QScrollArea):
         self._message_widgets.append(widget)
         self._apply_content_width(widget)
         widget.adjustSize()
+        fade_in_widget(widget)
         self.column.updateGeometry()
         self.scroll_to_bottom()
 
@@ -293,7 +294,6 @@ class ChatDialog(QDialog):
         self._pinned = bool(getattr(S, "ai_chat_pin", False))
         self.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint, self._pinned)
         self.setStyleSheet(CHAT_QSS)
-        self._force_light_palette()
 
         self._session_id = ensure_default_session()
         self._busy = False
@@ -426,25 +426,6 @@ class ChatDialog(QDialog):
         if visible:
             self.show()
         self._persist_window_state()
-
-    def _force_light_palette(self) -> None:
-        """
-        强制浅色调色板，避免 Windows 深色模式错配。
-
-        @author Kai
-        @date 2026/08/05 16:44
-        """
-        pal = QPalette(self.palette())
-        bg = QColor("#F7F7F8")
-        text = QColor("#111827")
-        pal.setColor(QPalette.ColorRole.Window, bg)
-        pal.setColor(QPalette.ColorRole.Base, bg)
-        pal.setColor(QPalette.ColorRole.Text, text)
-        pal.setColor(QPalette.ColorRole.WindowText, text)
-        pal.setColor(QPalette.ColorRole.ButtonText, text)
-        pal.setColor(QPalette.ColorRole.Highlight, QColor("#2563EB"))
-        pal.setColor(QPalette.ColorRole.HighlightedText, QColor("#FFFFFF"))
-        self.setPalette(pal)
 
     def _reload_messages(self) -> None:
         """
