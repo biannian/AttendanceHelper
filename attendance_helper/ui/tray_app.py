@@ -89,8 +89,7 @@ from .activity_dialog import ActivityDialog
 from .chat_dialog import ChatDialog
 from .detail_popup import TrayDetailPopup
 from .diagnostics_dialog import DiagnosticsDialog
-from .items_dialog import ItemsDialog
-from .schedule_dialog import ScheduleDialog
+from .work_center_dialog import WorkCenterDialog
 from .reminder_toast import ReminderToast
 from .settings_dialog import SettingsDialog
 from .setup_wizard import FirstRunWizard
@@ -276,8 +275,7 @@ def build_tray_app() -> QApplication:
     act_secondary.setEnabled(False)
     act_secondary.setVisible(False)
     act_chat = QAction("AI 对话…", menu)
-    act_items = QAction("今日事项…", menu)
-    act_schedule = QAction("日程中心…", menu)
+    act_work_center = QAction("工作中心…", menu)
     act_usage = QAction("今日使用：统计中…", menu)
     act_usage.setEnabled(False)
     act_usage_open = QAction("今日使用详情…", menu)
@@ -340,8 +338,7 @@ def build_tray_app() -> QApplication:
     menu.addAction(act_secondary)
     menu.addSeparator()
     menu.addAction(act_chat)
-    menu.addAction(act_schedule)
-    menu.addAction(act_items)
+    menu.addAction(act_work_center)
     menu.addAction(act_usage)
     menu.addAction(act_usage_open)
     menu.addAction(act_usage_pause)
@@ -647,14 +644,9 @@ def build_tray_app() -> QApplication:
         dlg = ChatDialog()
         dlg.exec()
 
-    def open_items() -> None:
-        """打开事项列表。"""
-        dlg = ItemsDialog()
-        dlg.exec()
-
-    def open_schedule() -> None:
-        """打开个人日程中心。"""
-        dlg = ScheduleDialog()
+    def open_work_center() -> None:
+        """打开统一的个人工作中心（日程 + 待办）。"""
+        dlg = WorkCenterDialog()
         dlg.exec()
 
     def open_usage() -> None:
@@ -664,8 +656,7 @@ def build_tray_app() -> QApplication:
         sync_usage_actions()
 
     act_chat.triggered.connect(open_chat)
-    act_schedule.triggered.connect(open_schedule)
-    act_items.triggered.connect(open_items)
+    act_work_center.triggered.connect(open_work_center)
     act_usage_open.triggered.connect(open_usage)
 
     # 全局热键：挂到 app 防 GC；hwnd=NULL 走线程消息队列
