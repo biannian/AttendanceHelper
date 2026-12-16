@@ -52,7 +52,7 @@ QDialog { background: #0B1220; }
 QDialog#ReminderToast { background: transparent; }
 QWidget { color: #E8EEF7; }
 QLabel { background: transparent; color: #E8EEF7; }
-QLabel#PageEyebrow {
+QLabel#PageEyebrow, QLabel#Eyebrow {
     color: #8295AE;
     font-size: 10px;
     font-weight: 700;
@@ -66,6 +66,15 @@ QLabel#PageTitle {
 QLabel#PageSubtitle, QLabel#Muted, QLabel#HintLabel {
     color: #91A2B8;
     font-size: 12px;
+}
+QLabel#DateTitle { color: #F8FAFC; font-size: 17px; font-weight: 750; }
+QLabel#DialogTitle { color: #F8FAFC; font-size: 18px; font-weight: 750; }
+QLabel#EmptyStateTitle { color: #DCE7F5; font-size: 14px; font-weight: 700; }
+QLabel#EmptyState { color: #91A2B8; padding: 24px; }
+QFrame#EmptyStateCard {
+    background: #0D1726;
+    border: 1px dashed #30445F;
+    border-radius: 11px;
 }
 QLabel#SectionTitle {
     color: #F8FAFC;
