@@ -352,6 +352,11 @@ class TrayDetailPopup(QWidget):
                 status="scheduled",
             )
             tasks = list_items(status=STATUS_OPEN)
+            tasks.sort(
+                key=lambda item: (
+                    0, str(item.due_at or item.remind_at)
+                ) if (item.due_at or item.remind_at) else (1, str(item.created_at))
+            )
         except Exception:
             self._work_preview = []
             self._work_total = 0
@@ -395,7 +400,7 @@ class TrayDetailPopup(QWidget):
 
     def _sync_card_size(self) -> None:
         """
-        按布局与待办条数同步卡片高度，压掉临近模式白天大片留白。
+        按布局与今日工作预览条数同步卡片高度，压掉临近模式白天大片留白。
 
         @author Kai
         @date 2026/10/15 14:02
@@ -965,7 +970,7 @@ class TrayDetailPopup(QWidget):
             if (self._footer_left or self._footer_right)
             else _DETAIL_FOOTER_MIN_H
         )
-        # 自下而上：底栏 → 待办 → 主内容
+        # 自下而上：底栏 → 今日工作预览 → 主内容
         footer_top = float(self.height()) - footer_h
         todo_top = footer_top - todo_block_h
         play_h = CARD_HEIGHT if S.fun_enable and S.fun_card_mode != "off" else 0
@@ -1072,7 +1077,7 @@ class TrayDetailPopup(QWidget):
                 self._pct_text,
             )
 
-        # 没有待办时整段收起，不用“暂无事项”占据卡片空间。
+        # 没有日程和待办时整段收起，不用空状态占据卡片空间。
         self._paint_work_preview(painter, pad, todo_top)
 
         # 底栏仅绘制考勤事实，避免移除更新时间后留下空分隔栏。
