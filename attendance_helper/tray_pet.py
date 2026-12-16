@@ -813,10 +813,22 @@ class PetSpriteWidget(QWidget):
 
     def __init__(self, controller: Optional[PetAnimationController] = None, parent=None) -> None:
         super().__init__(parent)
+        self._owns_controller = controller is None
         self.controller = controller or PetAnimationController(pet_assets(), parent=self)
         self.controller.frame_changed.connect(self.update)
-        self.controller.start()
         self.setMinimumSize(64, 64)
+
+    def showEvent(self, event) -> None:  # noqa: N802
+        """仅在预览控件可见时驱动本地 Sprite 动画。"""
+        if self._owns_controller:
+            self.controller.start()
+        super().showEvent(event)
+
+    def hideEvent(self, event) -> None:  # noqa: N802
+        """隐藏预览时停止本地计时器，避免后台空转。"""
+        if self._owns_controller:
+            self.controller.stop()
+        super().hideEvent(event)
 
     def set_mood(self, mood: str) -> None:
         """
