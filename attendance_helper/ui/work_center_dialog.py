@@ -123,7 +123,7 @@ class WorkItemDialog(QDialog):
         layout.setContentsMargins(24, 22, 24, 20)
         layout.setSpacing(14)
         title = QLabel("把需要完成的事情记下来")
-        title.setStyleSheet("font-size:18px;font-weight:750;color:#F8FAFC;")
+        title.setObjectName("DialogTitle")
         layout.addWidget(title)
         layout.addLayout(form)
         layout.addWidget(buttons)
@@ -232,7 +232,7 @@ class WorkCenterDialog(QDialog):
         self.btn_next.setObjectName("QuietButton")
         self.btn_next.setFixedWidth(38)
         self.lbl_date = QLabel()
-        self.lbl_date.setStyleSheet("font-size:17px;font-weight:750;color:#F8FAFC;")
+        self.lbl_date.setObjectName("DateTitle")
         date_row = QHBoxLayout()
         date_row.addWidget(self.btn_prev)
         date_row.addWidget(self.btn_today)
@@ -464,14 +464,12 @@ class WorkCenterDialog(QDialog):
 
         if not records:
             empty = QFrame()
-            empty.setStyleSheet(
-                "QFrame{background:#0D1726;border:1px dashed #2A3D56;border-radius:11px;}"
-            )
+            empty.setObjectName("EmptyStateCard")
             empty_layout = QVBoxLayout(empty)
             empty_layout.setContentsMargins(16, 15, 16, 15)
             empty_layout.setSpacing(5)
             title_label = QLabel(empty_title)
-            title_label.setStyleSheet("font-size:13px;font-weight:700;color:#DCE7F5;")
+            title_label.setObjectName("EmptyStateTitle")
             hint_label = QLabel(empty_hint)
             hint_label.setObjectName("Muted")
             action = QPushButton("＋ 新建")
