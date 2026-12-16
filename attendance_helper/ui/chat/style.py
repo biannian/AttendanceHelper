@@ -10,6 +10,8 @@ AI 聊天窗口样式常量。
 
 from __future__ import annotations
 
+from ..theme import APP_QSS
+
 # 主消息列最大宽度；窗口变宽时消息与输入框一起变宽
 CONTENT_MAX_WIDTH = 1080
 
@@ -29,190 +31,140 @@ TOOL_LABELS: dict[str, str] = {
     "dir": "列出目录",
 }
 
-CHAT_QSS = """
-QDialog#ChatDialog {
-    background: #F7F7F8;
-}
+CHAT_QSS = APP_QSS + r"""
+QDialog#ChatDialog { background: #0B1220; }
 QWidget#ChatHeader {
-    background: #FFFFFF;
-    border-bottom: 1px solid #ECECF1;
+    background: #111C2E;
+    border-bottom: 1px solid #26384F;
 }
-QLabel#ChatTitle {
-    color: #111827;
-    font-size: 16px;
-    font-weight: 700;
-}
-QLabel#ChatSub {
-    color: #6B7280;
-    font-size: 12px;
-}
-QScrollArea#ChatMessageArea {
-    background: #F7F7F8;
-    border: none;
-}
-QWidget#ChatMessageViewport {
-    background: #F7F7F8;
-}
+QLabel#ChatTitle { color: #F8FAFC; font-size: 16px; font-weight: 700; }
+QLabel#ChatSub { color: #91A2B8; font-size: 12px; }
+QScrollArea#ChatMessageArea, QWidget#ChatMessageViewport { background: #0B1220; border: none; }
 QLabel#UserBubble {
-    background: #E8F0FE;
-    color: #111827;
-    border: 1px solid #D7E6FF;
+    background: #1E3A5F;
+    color: #EAF3FF;
+    border: 1px solid #315B8A;
     border-radius: 16px;
     padding: 10px 14px;
     font-size: 14px;
-    line-height: 1.5;
 }
 QLabel#AssistantAvatar {
-    background: #10A37F;
+    background: #315B8A;
     color: #FFFFFF;
     border-radius: 14px;
-    min-width: 28px;
-    max-width: 28px;
-    min-height: 28px;
-    max-height: 28px;
-    font-size: 12px;
-    font-weight: 700;
+    min-width: 28px; max-width: 28px;
+    min-height: 28px; max-height: 28px;
+    font-size: 12px; font-weight: 700;
 }
 QTextBrowser#AssistantContent {
     background: transparent;
-    color: #111827;
+    color: #E8EEF7;
     border: none;
     padding: 0;
     font-size: 14px;
 }
 QFrame#ToolCard {
-    background: #EFF6FF;
-    border: 1px solid #BFDBFE;
+    background: #142238;
+    border: 1px solid #30445F;
     border-radius: 12px;
 }
 QFrame#ToolCard[done="true"] {
-    background: #F0FDF4;
-    border: 1px solid #BBF7D0;
+    background: #173B37;
+    border: 1px solid #24584F;
 }
 QFrame#ToolCard[done="error"] {
-    background: #FEF2F2;
-    border: 1px solid #FECACA;
+    background: #42262F;
+    border: 1px solid #75404C;
 }
-QLabel#ToolIcon {
-    color: #2563EB;
-    font-size: 14px;
-    font-weight: 700;
-}
-QLabel#ToolText {
-    color: #1D4ED8;
-    font-size: 13px;
-    font-weight: 600;
-}
+QLabel#ToolIcon { color: #83B9FA; font-size: 14px; font-weight: 700; }
+QLabel#ToolText { color: #B9D7FF; font-size: 13px; font-weight: 600; }
 QWidget#ComposerWrap, QFrame#ComposerWrap {
-    background: #FFFFFF;
-    border-top: 1px solid #ECECF1;
+    background: #111C2E;
+    border-top: 1px solid #26384F;
 }
 QFrame#ComposerCard {
-    background: #FFFFFF;
-    border: 1px solid #DADDE3;
-    border-radius: 20px;
+    background: #0D1726;
+    border: 1px solid #30445F;
+    border-radius: 18px;
 }
 QTextEdit#ChatInput {
     background: transparent;
-    color: #111827;
+    color: #E8EEF7;
     border: none;
     padding: 8px 6px;
     font-size: 14px;
 }
 QPushButton#ChatSend {
-    background: #111827;
+    background: #3B82F6;
     color: #FFFFFF;
     border: none;
-    border-radius: 16px;
+    border-radius: 14px;
     min-width: 72px;
     min-height: 32px;
     font-weight: 700;
 }
-QPushButton#ChatSend:hover {
-    background: #374151;
-}
-QPushButton#ChatSend:disabled {
-    background: #D1D5DB;
-    color: #FFFFFF;
-}
 QPushButton#ChatGhost {
     background: transparent;
-    color: #6B7280;
+    color: #A7B7CA;
     border: none;
-    border-radius: 10px;
+    border-radius: 9px;
     padding: 6px 10px;
 }
-QPushButton#ChatGhost:hover {
-    background: #F3F4F6;
-    color: #111827;
-}
-QPushButton#ChatGhost:checked {
-    background: #E8F0FE;
-    color: #1D4ED8;
-}
-QLabel#ChatStatus {
-    color: #6B7280;
-    font-size: 12px;
-}
-QLabel#ChatReasoningLabel {
-    color: #6B7280;
-    font-size: 12px;
-}
+QPushButton#ChatGhost:hover { background: #1A2A40; color: #F8FAFC; }
+QPushButton#ChatGhost:checked { background: #1E3A5F; color: #B9D7FF; }
+QLabel#ChatStatus, QLabel#ChatReasoningLabel { color: #91A2B8; font-size: 12px; }
 QComboBox#ChatReasoning {
-    background: #F3F4F6;
-    color: #111827;
-    border: 1px solid #D1D5DB;
-    border-radius: 10px;
+    background: #142238;
+    color: #DCE7F5;
+    border: 1px solid #30445F;
+    border-radius: 9px;
     padding: 4px 10px;
     min-width: 132px;
     min-height: 32px;
     font-size: 13px;
     font-weight: 600;
 }
-QComboBox#ChatReasoning:hover {
-    background: #E5E7EB;
-}
-QComboBox#ChatReasoning::drop-down {
-    border: none;
-    width: 22px;
-}
+QComboBox#ChatReasoning:hover { background: #1A2A40; }
 QComboBox#ChatReasoning QAbstractItemView {
-    background: #FFFFFF;
-    color: #111827;
-    border: 1px solid #E5E7EB;
-    selection-background-color: #E8F0FE;
-    selection-color: #111827;
-    padding: 4px;
+    background: #142238;
+    color: #E8EEF7;
+    border: 1px solid #30445F;
+    selection-background-color: #24476E;
+    selection-color: #FFFFFF;
 }
 """
-
-MARKDOWN_QSS = """
+MARKDOWN_QSS = r"""
 body, p, li, span, div {
-    color: #111827;
+    color: #E8EEF7;
     background: transparent;
     font-family: "Microsoft YaHei UI", "Segoe UI", sans-serif;
     font-size: 14px;
 }
-p {
-    margin: 0 0 10px 0;
-}
-ul, ol {
-    margin: 4px 0 10px 20px;
+p { margin: 0 0 10px 0; }
+ul, ol { margin: 4px 0 10px 20px; }
+h1, h2, h3, h4 { color: #F8FAFC; margin: 14px 0 8px 0; }
+blockquote {
+    color: #AFC1D8;
+    border-left: 3px solid #5798F5;
+    padding-left: 10px;
 }
 code {
-    background: #ECECF1;
-    color: #111827;
+    background: #1A2A40;
+    color: #B9D7FF;
     padding: 1px 5px;
     border-radius: 5px;
 }
 pre {
-    background: #ECECF1;
-    color: #111827;
+    background: #0D1726;
+    color: #DCE7F5;
+    border: 1px solid #26384F;
     padding: 10px 12px;
     border-radius: 10px;
     white-space: pre-wrap;
 }
-a {
-    color: #2563EB;
-}
+a { color: #93C5FD; }
+hr { border: none; border-top: 1px solid #26384F; }
+table { border-collapse: collapse; }
+th, td { border: 1px solid #30445F; padding: 6px 8px; }
+th { background: #17263A; color: #F8FAFC; }
 """
