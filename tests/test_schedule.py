@@ -215,6 +215,10 @@ class ScheduleStoreTest(unittest.TestCase):
             _required_tool_for_request("下一场会议是什么"),
             "get_next_schedule_event",
         )
+        self.assertEqual(
+            _required_tool_for_request("完成会议编号 12"),
+            "complete_schedule_event",
+        )
         self.assertIsNone(_required_tool_for_request("怎么安排会议"))
 
     def test_schema_v2_upgrades_without_losing_existing_items(self) -> None:
