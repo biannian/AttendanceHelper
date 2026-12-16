@@ -8,7 +8,7 @@ from datetime import date, datetime, timedelta
 from typing import Any, Optional
 
 from PySide6.QtCore import QDate, Qt
-from PySide6.QtGui import QColor
+from PySide6.QtGui import QColor, QFont, QTextCharFormat
 from PySide6.QtWidgets import (
     QCalendarWidget,
     QComboBox,
@@ -184,9 +184,39 @@ class ScheduleDialog(QDialog):
         self.event_list.clear()
         for event in events:
             self._append_event(event)
+        self._refresh_calendar_markers()
         has_events = bool(events)
         self.event_list.setVisible(has_events)
         self.lbl_empty.setVisible(not has_events)
+
+    def _refresh_calendar_markers(self) -> None:
+        """在月历上用加粗和彩色日期标记有安排的日期。"""
+        selected = self._selected_date()
+        month_start = selected.replace(day=1)
+        if month_start.month == 12:
+            month_end = date(month_start.year + 1, 1, 1)
+        else:
+            month_end = date(month_start.year, month_start.month + 1, 1)
+        events = schedule_service.list_events(
+            start_at=datetime.combine(month_start, datetime.min.time()).strftime("%Y-%m-%d %H:%M:%S"),
+            end_at=datetime.combine(month_end, datetime.min.time()).strftime("%Y-%m-%d %H:%M:%S"),
+            status="scheduled",
+        )
+        self.calendar.setDateTextFormat(QDate(), QTextCharFormat())
+        for event in events:
+            start = datetime.fromisoformat(event["start_at"])
+            end = datetime.fromisoformat(event["end_at"])
+            cursor = start.date()
+            last_day = (end - timedelta(seconds=1)).date()
+            color = TYPE_COLORS.get(event["event_type"], QColor("#374151"))
+            while cursor <= last_day:
+                fmt = QTextCharFormat()
+                fmt.setFontWeight(QFont.Weight.Bold)
+                fmt.setForeground(color)
+                self.calendar.setDateTextFormat(
+                    QDate(cursor.year, cursor.month, cursor.day), fmt
+                )
+                cursor += timedelta(days=1)
 
     def _append_event(self, event: dict[str, Any]) -> None:
         start = datetime.fromisoformat(event["start_at"])
