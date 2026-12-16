@@ -22,52 +22,8 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
-TOAST_QSS = """
-QDialog#ReminderToast { background: transparent; }
-QFrame#ToastCard {
-    background: #111C2E;
-    border: 1px solid #2A3D56;
-    border-radius: 18px;
-}
-QLabel#ToastIcon {
-    background: #1D3552;
-    color: #93C5FD;
-    border: 1px solid #315B8A;
-    border-radius: 18px;
-    min-width: 36px; max-width: 36px;
-    min-height: 36px; max-height: 36px;
-    font-size: 18px; font-weight: 700;
-}
-QLabel#ToastBadge {
-    background: #1E3A5F;
-    color: #A9CEFF;
-    border: 1px solid #315B8A;
-    border-radius: 11px;
-    padding: 3px 9px;
-    font-size: 11px; font-weight: 700;
-}
-QLabel#ToastTitle { color: #F8FAFC; font-size: 15px; font-weight: 750; }
-QLabel#ToastBody { color: #C6D3E3; font-size: 13px; }
-QPushButton#ToastClose {
-    background: #1A2A40;
-    color: #DCE7F5;
-    border: 1px solid #2A3D56;
-    border-radius: 10px;
-    padding: 8px 17px;
-    font-weight: 600;
-}
-QPushButton#ToastClose:hover { background: #243A55; }
-QPushButton#ToastPrimary {
-    background: #3B82F6;
-    color: #FFFFFF;
-    border: 1px solid #3B82F6;
-    border-radius: 10px;
-    padding: 8px 18px;
-    font-weight: 700;
-}
-QPushButton#ToastPrimary:hover { background: #5594FA; }
-"""
-
+from .motion import animate_window_out
+from .theme import apply_dialog_theme
 
 class ReminderToast(QDialog):
     """
@@ -89,6 +45,8 @@ class ReminderToast(QDialog):
     ) -> None:
         super().__init__(parent)
         self.setObjectName("ReminderToast")
+        apply_dialog_theme(self)
+        self._dismissing = False
         self.setWindowTitle(title or "提醒")
         self.setWindowFlags(
             Qt.WindowType.Window
@@ -98,7 +56,6 @@ class ReminderToast(QDialog):
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         self.setMinimumWidth(420)
         self.setMaximumWidth(520)
-        self.setStyleSheet(TOAST_QSS)
 
         card = QFrame()
         card.setObjectName("ToastCard")
@@ -156,7 +113,7 @@ class ReminderToast(QDialog):
         layout.addWidget(card)
 
         if auto_close_ms > 0:
-            QTimer.singleShot(auto_close_ms, self.close)
+            QTimer.singleShot(auto_close_ms, self.dismiss)
 
     def _close_from_button(self) -> None:
         """
@@ -165,7 +122,14 @@ class ReminderToast(QDialog):
         @author Kai
         @date 2026/08/05 16:58
         """
-        self.close()
+        self.dismiss()
+
+    def dismiss(self) -> None:
+        """平滑淡出后关闭提醒，不重复启动退出动画。"""
+        if self._dismissing or not self.isVisible():
+            return
+        self._dismissing = True
+        animate_window_out(self, self.close)
 
     def showEvent(self, event) -> None:  # noqa: N802
         """
