@@ -86,6 +86,9 @@ class ScheduleEventDialog(QDialog):
         reminder_row.addStretch(1)
 
         form = QFormLayout()
+        form.setContentsMargins(18, 16, 18, 12)
+        form.setHorizontalSpacing(18)
+        form.setVerticalSpacing(11)
         form.addRow("标题", self.ed_title)
         form.addRow("类型", self.cb_type)
         form.addRow("开始日期", self.dt_start_date)
