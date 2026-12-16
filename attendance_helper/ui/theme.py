@@ -37,6 +37,7 @@ COLORS = {
     "danger": "#F07883",
     "danger_soft": "#42262F",
     "info": "#83B9FA",
+    "schedule": "#A78BFA",
 }
 
 FONT_FAMILY = '"Microsoft YaHei UI", "Segoe UI", sans-serif'
@@ -70,6 +71,8 @@ QLabel#PageSubtitle, QLabel#Muted, QLabel#HintLabel {
 QLabel#DateTitle { color: #F8FAFC; font-size: 17px; font-weight: 750; }
 QLabel#DialogTitle { color: #F8FAFC; font-size: 18px; font-weight: 750; }
 QLabel#EmptyStateTitle { color: #DCE7F5; font-size: 14px; font-weight: 700; }
+QLabel#EmptyStateDescription { color: #91A2B8; font-size: 13px; }
+QLabel#SalaryLabel { color: #55C9A6; font-size: 11px; background: transparent; }
 QLabel#EmptyState { color: #91A2B8; padding: 24px; }
 QFrame#EmptyStateCard {
     background: #0D1726;
