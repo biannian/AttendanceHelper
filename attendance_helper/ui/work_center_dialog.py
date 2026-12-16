@@ -108,6 +108,9 @@ class WorkItemDialog(QDialog):
         self.cb_reminder.currentIndexChanged.connect(self.stack.setCurrentIndex)
 
         form = QFormLayout()
+        form.setContentsMargins(4, 4, 4, 4)
+        form.setHorizontalSpacing(16)
+        form.setVerticalSpacing(12)
         form.addRow("待办内容", self.ed_title)
         form.addRow("提醒方式", self.cb_reminder)
         form.addRow("", self.stack)
