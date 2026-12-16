@@ -69,7 +69,7 @@ def _required_tool_for_request(user_text: str) -> Optional[str]:
         r"(?:event[_ ]?id|日程id|日程编号|编号|id)\s*[#：:]?\s*(\d+)",
         text,
     )
-    if schedule_target and re.search(r"(?:标记完成|完成日程|完成会议|已完成)", text) and schedule_id:
+    if schedule_target and re.search(r"(?:标记完成|完成|已完成)", text) and schedule_id:
         return "complete_schedule_event"
     if schedule_target and re.search(r"(?:取消|撤销|删除)", text) and schedule_id:
         return "cancel_schedule_event"
