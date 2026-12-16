@@ -67,6 +67,7 @@ from ..fun_copy import (
 from ..hotkey import GlobalHotkeys
 from ..icons import make_tray_icon, resolve_persona_tone
 from ..item_remind import evaluate_item_reminders
+from ..schedule_remind import evaluate_schedule_reminders
 from ..items_store import count_open
 from ..paths import LOG
 from ..playground import claim_growth
@@ -89,6 +90,7 @@ from .chat_dialog import ChatDialog
 from .detail_popup import TrayDetailPopup
 from .diagnostics_dialog import DiagnosticsDialog
 from .items_dialog import ItemsDialog
+from .schedule_dialog import ScheduleDialog
 from .reminder_toast import ReminderToast
 from .settings_dialog import SettingsDialog
 from .setup_wizard import FirstRunWizard
@@ -275,6 +277,7 @@ def build_tray_app() -> QApplication:
     act_secondary.setVisible(False)
     act_chat = QAction("AI 对话…", menu)
     act_items = QAction("今日事项…", menu)
+    act_schedule = QAction("日程中心…", menu)
     act_usage = QAction("今日使用：统计中…", menu)
     act_usage.setEnabled(False)
     act_usage_open = QAction("今日使用详情…", menu)
@@ -337,6 +340,7 @@ def build_tray_app() -> QApplication:
     menu.addAction(act_secondary)
     menu.addSeparator()
     menu.addAction(act_chat)
+    menu.addAction(act_schedule)
     menu.addAction(act_items)
     menu.addAction(act_usage)
     menu.addAction(act_usage_open)
@@ -419,7 +423,7 @@ def build_tray_app() -> QApplication:
         @author Kai
         @date 2026/08/31 17:45
         """
-        if title in ("事项提醒", "外卖提醒"):
+        if title in ("事项提醒", "外卖提醒", "会议提醒", "日程提醒"):
             show_app_toast(title, msg, badge=title)
             return
         tray.showMessage(title, msg, QSystemTrayIcon.MessageIcon.Information, 10000)
@@ -556,6 +560,10 @@ def build_tray_app() -> QApplication:
         except Exception:
             LOG.exception("事项提醒扫描失败")
         try:
+            evaluate_schedule_reminders(on_notify)
+        except Exception:
+            LOG.exception("日程提醒扫描失败")
+        try:
             evaluate_takeout_reminder(on_notify)
         except Exception:
             LOG.exception("外卖提醒扫描失败")
@@ -644,6 +652,11 @@ def build_tray_app() -> QApplication:
         dlg = ItemsDialog()
         dlg.exec()
 
+    def open_schedule() -> None:
+        """打开个人日程中心。"""
+        dlg = ScheduleDialog()
+        dlg.exec()
+
     def open_usage() -> None:
         """打开使用时长，关掉后刷新菜单摘要。"""
         dlg = ActivityDialog(usage)
@@ -651,6 +664,7 @@ def build_tray_app() -> QApplication:
         sync_usage_actions()
 
     act_chat.triggered.connect(open_chat)
+    act_schedule.triggered.connect(open_schedule)
     act_items.triggered.connect(open_items)
     act_usage_open.triggered.connect(open_usage)
 
