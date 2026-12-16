@@ -53,6 +53,7 @@ class ScheduleEventDialog(QDialog):
         self.dt_end_date = QDateEdit(today)
         self.dt_end_date.setCalendarPopup(True)
         self.dt_end_date.setDisplayFormat("yyyy-MM-dd")
+        self.dt_start_date.dateChanged.connect(self._sync_end_date)
 
         self.tm_start = QTimeEdit(QTime(9, 0))
         self.tm_start.setDisplayFormat("HH:mm")
@@ -111,6 +112,11 @@ class ScheduleEventDialog(QDialog):
 
         if event:
             self._load_event(event)
+
+    def _sync_end_date(self, start_date: QDate) -> None:
+        """开始日期晚于结束日期时，同步结束日期，减少手动填写。"""
+        if self.dt_end_date.date() < start_date:
+            self.dt_end_date.setDate(start_date)
 
     def _toggle_all_day(self, checked: bool) -> None:
         self.tm_start.setEnabled(not checked)
