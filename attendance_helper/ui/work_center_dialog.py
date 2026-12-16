@@ -192,6 +192,7 @@ class WorkCenterDialog(QDialog):
         subtitle.setObjectName("PageSubtitle")
 
         title_col = QVBoxLayout()
+        title_col.setContentsMargins(0, 0, 0, 0)
         title_col.setSpacing(4)
         title_col.addWidget(eyebrow)
         title_col.addWidget(page_title)
@@ -260,7 +261,7 @@ class WorkCenterDialog(QDialog):
         self.content = QWidget()
         self.content_layout = QVBoxLayout(self.content)
         self.content_layout.setContentsMargins(0, 0, 0, 12)
-        self.content_layout.setSpacing(16)
+        self.content_layout.setSpacing(18)
 
         self.scroll = QScrollArea()
         self.scroll.setWidgetResizable(True)
