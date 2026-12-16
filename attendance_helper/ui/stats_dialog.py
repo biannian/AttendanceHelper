@@ -35,6 +35,7 @@ from ..attendance import AttendanceSummary, fetch_attendance_range
 from ..holiday import DayHolidayInfo, prefetch_holidays
 from ..paths import LOG
 from ..util import format_duration, format_hm
+from .theme import apply_dialog_theme
 
 WEEKDAY_HEADERS = ["一", "二", "三", "四", "五", "六", "日"]
 
@@ -55,59 +56,6 @@ C_WEEKEND_FG = QColor("#94A3B8")
 C_VALID = QColor("#34D399")
 C_INVALID = QColor("#FB7185")
 C_WARN = QColor("#FBBF24")
-
-# 对话框整体暗色样式
-DIALOG_QSS = """
-QDialog {
-    background-color: #0F141B;
-    color: #E5E7EB;
-}
-QLabel {
-    color: #E5E7EB;
-}
-QPushButton {
-    background-color: #243044;
-    color: #E5E7EB;
-    border: 1px solid #334155;
-    border-radius: 6px;
-    padding: 6px 12px;
-}
-QPushButton:hover {
-    background-color: #2E3C54;
-}
-QPushButton:disabled {
-    color: #6B7280;
-    background-color: #1A2230;
-}
-QDialogButtonBox QPushButton {
-    min-width: 72px;
-}
-QFrame#metricsFrame {
-    background-color: #161D28;
-    border: 1px solid #2A3548;
-    border-radius: 8px;
-}
-QTableWidget {
-    background-color: #121820;
-    gridline-color: #2A3548;
-    border: 1px solid #2A3548;
-    outline: none;
-    color: #E5E7EB;
-}
-QHeaderView::section {
-    background-color: #1A2332;
-    color: #CBD5E1;
-    border: none;
-    border-right: 1px solid #2A3548;
-    border-bottom: 1px solid #2A3548;
-    padding: 4px;
-    font-weight: 600;
-}
-QTableWidget::item {
-    color: #E5E7EB;
-}
-"""
-
 
 def week_days(anchor: Optional[date] = None) -> list[date]:
     """
@@ -455,6 +403,8 @@ class StatsDialog(QDialog):
 
     def __init__(self, kind: str = "week", parent: Optional[QWidget] = None) -> None:
         super().__init__(parent)
+        self.setObjectName("StatsDialog")
+        apply_dialog_theme(self)
         self._kind = "week" if kind == "week" else "month"
         # 真实「今天」：高亮 / 未来日判断
         self._today = date.today()
@@ -473,7 +423,6 @@ class StatsDialog(QDialog):
         self.setWindowTitle(f"考勤助手 · {title}")
         self.setMinimumSize(980 if self._kind == "month" else 1040, 520 if self._kind == "month" else 380)
         self.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint, True)
-        self.setStyleSheet(DIALOG_QSS)
 
         range_tip = (
             f"{self._days[0].isoformat()} ~ {self._days[-1].isoformat()}"
