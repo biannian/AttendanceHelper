@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (
 )
 
 from .. import items_store
+from .theme import apply_dialog_theme
 
 
 class ItemsDialog(QDialog):
@@ -36,11 +37,15 @@ class ItemsDialog(QDialog):
 
     def __init__(self, parent: Optional[object] = None) -> None:
         super().__init__(parent)  # type: ignore[arg-type]
+        self.setObjectName("LegacyItemsDialog")
+        apply_dialog_theme(self)
         self.setWindowTitle("今日事项")
-        self.setMinimumSize(440, 360)
+        self.setMinimumSize(560, 440)
+        self.resize(680, 540)
         self.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint, True)
 
         self.list = QListWidget()
+        self.list.setObjectName("ItemsList")
         self.btn_refresh = QPushButton("刷新")
         self.btn_done = QPushButton("标记完成")
         self.btn_del = QPushButton("删除")
@@ -54,6 +59,8 @@ class ItemsDialog(QDialog):
         row.addWidget(self.btn_close)
 
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(22, 20, 22, 18)
+        layout.setSpacing(12)
         layout.addWidget(self.list)
         layout.addLayout(row)
 
