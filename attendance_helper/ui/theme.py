@@ -74,7 +74,6 @@ QLabel#EmptyStateTitle { color: #DCE7F5; font-size: 14px; font-weight: 700; }
 QLabel#EmptyStateDescription { color: #91A2B8; font-size: 13px; }
 QLabel#EmptyState { color: #91A2B8; padding: 24px; }
 QLabel#SalaryLabel { color: #55C9A6; font-size: 11px; background: transparent; }
-QLabel#EmptyState { color: #91A2B8; padding: 24px; }
 QFrame#EmptyStateCard {
     background: #0D1726;
     border: 1px dashed #30445F;
@@ -85,6 +84,20 @@ QLabel#SectionTitle {
     font-size: 15px;
     font-weight: 700;
 }
+QLabel#ActivityMetric {
+    background: #111C2E;
+    border: 1px solid #26384F;
+    border-radius: 12px;
+    padding: 13px;
+    font-size: 16px;
+    font-weight: 700;
+}
+QLabel#ActivityMetricWork { color: #55C9A6; }
+QLabel#ActivityMetricSlack { color: #F2B866; }
+QLabel#ActivityMetricRest { color: #83B9FA; }
+QLabel#ActivityMetricUnknown { color: #91A2B8; }
+QLabel#GrowthHint { color: #55C9A6; font-size: 12px; }
+QLabel#UsageHint { color: #91A2B8; font-size: 12px; }
 QLabel#MetricValue {
     color: #F8FAFC;
     font-size: 22px;
