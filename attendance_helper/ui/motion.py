@@ -90,9 +90,12 @@ def animate_window_in(
     offset: QPoint = QPoint(0, 8),
 ) -> None:
     """窗口淡入并从轻微偏移位置回到目标位置。"""
-    if duration <= 0 or bool(widget.property("motionDisabled")):
-        return
-    if not widget.isWindow() or not widget.isVisible():
+    try:
+        if duration <= 0 or bool(widget.property("motionDisabled")):
+            return
+        if not widget.isWindow() or not widget.isVisible():
+            return
+    except RuntimeError:
         return
 
     current = getattr(widget, "_attendance_motion_group", None)
@@ -143,7 +146,11 @@ def animate_window_out(
     duration: int = Motion.TOAST_OUT,
 ) -> None:
     """窗口轻淡出；完成后调用传入的关闭或隐藏回调。"""
-    if duration <= 0 or not widget.isVisible():
+    try:
+        visible = widget.isVisible()
+    except RuntimeError:
+        return
+    if duration <= 0 or not visible:
         if finished:
             finished()
         return
