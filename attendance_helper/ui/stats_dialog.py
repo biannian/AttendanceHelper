@@ -35,8 +35,7 @@ from ..attendance import AttendanceSummary, fetch_attendance_range
 from ..holiday import DayHolidayInfo, prefetch_holidays
 from ..paths import LOG
 from ..util import format_duration, format_hm
-from .theme import apply_dialog_theme
-from .theme import COLORS
+from .theme import COLORS, apply_dialog_theme
 
 WEEKDAY_HEADERS = ["一", "二", "三", "四", "五", "六", "日"]
 
@@ -435,7 +434,7 @@ class StatsDialog(QDialog):
         # 周视图顶部标题（月视图用导航条年月）
         self.lbl_week_title = QLabel("本周统计")
         self.lbl_week_title.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.lbl_week_title.setStyleSheet("font-size:15px; font-weight:600; color:#F3F4F6;")
+        self.lbl_week_title.setObjectName("PageTitle")
 
         # 横向指标条：标签在上、数值在下
         self._metric_labels: list[QLabel] = []
@@ -454,11 +453,11 @@ class StatsDialog(QDialog):
             if idx < len(placeholder) - 1:
                 sep = QFrame()
                 sep.setFrameShape(QFrame.Shape.VLine)
-                sep.setStyleSheet("background:#2A3548; max-width:1px;")
+                sep.setObjectName("MetricSeparator")
                 metrics_layout.addWidget(sep)
 
         self.lbl_progress = QLabel(f"范围：{range_tip}")
-        self.lbl_progress.setStyleSheet("color:#94A3B8; font-size:12px;")
+        self.lbl_progress.setObjectName("HintLabel")
         self.lbl_progress.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
 
         # 月份切换条（仅月视图）
@@ -467,7 +466,7 @@ class StatsDialog(QDialog):
         self.btn_next = QPushButton("下月 ▶")
         self.lbl_month = QLabel(self._month_label())
         self.lbl_month.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.lbl_month.setStyleSheet("font-size:15px; font-weight:600; color:#F3F4F6;")
+        self.lbl_month.setObjectName("DateTitle")
         self.btn_prev.clicked.connect(lambda: self._shift_month(-1))
         self.btn_next.clicked.connect(lambda: self._shift_month(1))
         self.nav_row.addWidget(self.btn_prev)
@@ -498,7 +497,8 @@ class StatsDialog(QDialog):
         bottom.addWidget(buttons)
 
         layout = QVBoxLayout(self)
-        layout.setSpacing(8)
+        layout.setContentsMargins(22, 20, 22, 18)
+        layout.setSpacing(12)
         if self._kind == "month":
             layout.addLayout(self.nav_row)
         else:
@@ -526,10 +526,10 @@ class StatsDialog(QDialog):
         col.setSpacing(4)
         lbl_name = QLabel(name)
         lbl_name.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        lbl_name.setStyleSheet("color:#94A3B8; font-size:11px;")
+        lbl_name.setObjectName("MetricLabel")
         lbl_val = QLabel("--")
         lbl_val.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        lbl_val.setStyleSheet("color:#F8FAFC; font-size:14px; font-weight:600;")
+        lbl_val.setObjectName("MetricValue")
         col.addWidget(lbl_name)
         col.addWidget(lbl_val)
         return cell, lbl_name, lbl_val
