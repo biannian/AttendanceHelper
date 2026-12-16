@@ -30,6 +30,7 @@ from ..holiday import is_workday
 from ..paths import CONFIG_PATH, ENV_PATH, LOG
 from ..ssl_certs import ca_bundle_path, ensure_ca_bundle
 from ..util import mask_token
+from .theme import apply_dialog_theme
 
 
 class _DiagWorker(QThread):
@@ -147,13 +148,17 @@ class DiagnosticsDialog(QDialog):
         last_update: str = "--",
     ) -> None:
         super().__init__(parent)
+        self.setObjectName("DiagnosticsDialog")
+        apply_dialog_theme(self)
         self.setWindowTitle("考勤助手 · 诊断")
-        self.setMinimumSize(420, 320)
+        self.setMinimumSize(600, 420)
+        self.resize(720, 520)
         self.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint, True)
 
         tip = QLabel(f"最近业务更新：{last_update}")
-        tip.setStyleSheet("color:#666;")
+        tip.setObjectName("HintLabel")
         self.text = QTextEdit()
+        self.text.setObjectName("DiagnosticOutput")
         self.text.setReadOnly(True)
         self.text.setPlainText("诊断中…")
 
@@ -165,6 +170,8 @@ class DiagnosticsDialog(QDialog):
         buttons.accepted.connect(self.accept)
 
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(22, 20, 22, 18)
+        layout.setSpacing(12)
         layout.addWidget(tip)
         layout.addWidget(self.text)
         layout.addWidget(self.btn_run)
