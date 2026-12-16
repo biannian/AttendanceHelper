@@ -165,6 +165,23 @@ class ScheduleStoreTest(unittest.TestCase):
         self.assertEqual(len(notifications), 2)
         self.assertTrue(all(title == "会议提醒" for title, _ in notifications))
 
+    def test_ai_schedule_intent_routing(self) -> None:
+        from attendance_helper.ai_agent import _required_tool_for_request
+
+        self.assertEqual(
+            _required_tool_for_request("明天下午三点帮我安排一个线上会议"),
+            "create_schedule_event",
+        )
+        self.assertEqual(
+            _required_tool_for_request("我明天有什么安排"),
+            "list_schedule_events",
+        )
+        self.assertEqual(
+            _required_tool_for_request("下一场会议是什么"),
+            "get_next_schedule_event",
+        )
+        self.assertIsNone(_required_tool_for_request("怎么安排会议"))
+
     def test_legacy_items_remain_separate_and_untouched(self) -> None:
         item = items_store.create_item("旧待办")
         schedule_service.create_event(
