@@ -13,7 +13,6 @@ from datetime import date, datetime, time, timedelta
 from typing import Any, Optional
 
 from PySide6.QtCore import QDate, QDateTime, QTime, Qt
-from PySide6.QtGui import QColor, QFont
 from PySide6.QtWidgets import (
     QComboBox,
     QDateTimeEdit,
@@ -215,7 +214,7 @@ class WorkCenterDialog(QDialog):
         header_layout.addWidget(self.btn_create, 0, Qt.AlignmentFlag.AlignVCenter)
 
         # Summary cards
-        self.metric_events = self._make_metric("今日安排", "0", "已安排的日程", "#60A5FA")
+        self.metric_events = self._make_metric("当日安排", "0", "所选日期的日程", "#60A5FA")
         self.metric_tasks = self._make_metric("待完成", "0", "尚未完成的待办", "#4FD1A5")
         self.metric_next = self._make_metric("下一场", "--:--", "最近一条日程", "#A78BFA")
         metrics = QHBoxLayout()
@@ -342,10 +341,13 @@ class WorkCenterDialog(QDialog):
             )
             self.week_row.addWidget(button, 1)
             self._week_buttons.append(button)
+        weekday = ("星期一", "星期二", "星期三", "星期四", "星期五", "星期六", "星期日")[
+            self._selected_date.weekday()
+        ]
         self.lbl_date.setText(
             self._selected_date.strftime("%Y年%m月%d日")
             + "  ·  "
-            + ("今天" if self._selected_date == date.today() else self._selected_date.strftime("%A"))
+            + ("今天" if self._selected_date == date.today() else weekday)
         )
 
     def _select_date(self, selected: date) -> None:
@@ -511,7 +513,7 @@ class WorkCenterDialog(QDialog):
         title = QLabel(event["title"])
         title.setObjectName("ItemTitle")
         meta_parts = [({"meeting": "会议", "work": "工作安排", "personal": "个人安排"}.get(event["event_type"], "日程"))]
-        meta_parts.append(f"{start:%H:%M}–{end:%H:%M}" if not event.get("all_day") else "全天")
+        meta_parts.append("全天" if event.get("all_day") else f"{start:%H:%M}–{end:%H:%M}")
         if event.get("location"):
             meta_parts.append(str(event["location"]))
         if event.get("meeting_url"):
@@ -545,7 +547,7 @@ class WorkCenterDialog(QDialog):
         row.setContentsMargins(13, 11, 12, 11)
         row.setSpacing(12)
 
-        pill = QLabel("待办")
+        pill = QLabel("提醒" if item.kind == "reminder" else "待办")
         pill.setObjectName("TaskPill")
         pill.setAlignment(Qt.AlignmentFlag.AlignCenter)
         row.addWidget(pill, 0, Qt.AlignmentFlag.AlignVCenter)
