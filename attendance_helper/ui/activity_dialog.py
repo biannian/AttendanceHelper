@@ -41,13 +41,14 @@ from ..activity_classify import (
 from ..activity_tracker import ActivityTracker, UsageView
 from .. import playground
 from ..config import S
+from .theme import COLORS
 from .theme import apply_dialog_theme
 
 _CAT_COLOR = {
-    CAT_WORK: QColor("#4ADE80"),
-    CAT_SLACK: QColor("#FBBF24"),
-    CAT_REST: QColor("#93C5FD"),
-    CAT_UNKNOWN: QColor("#94A3B8"),
+    CAT_WORK: QColor(COLORS["success"]),
+    CAT_SLACK: QColor(COLORS["warning"]),
+    CAT_REST: QColor(COLORS["info"]),
+    CAT_UNKNOWN: QColor(COLORS["muted"]),
 }
 
 
