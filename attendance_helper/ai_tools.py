@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any, Callable, Optional
 from urllib.parse import unquote
 
-from . import items_store
+from . import items_store, schedule_tools
 from .activity_classify import CAT_LABELS, format_usage_duration
 from .activity_tracker import get_activity_tracker
 from .attendance import (
@@ -318,6 +318,7 @@ def tool_schemas() -> list[dict[str, Any]]:
                 },
             }
         )
+    tools.extend(schedule_tools.tool_schemas())
     return tools
 
 
@@ -1524,12 +1525,17 @@ def dispatch_tool(name: str, arguments: Any) -> str:
     else:
         args = {}
     fn = _DISPATCH.get(name)
-    if not fn:
-        result: dict[str, Any] = {"ok": False, "error": f"未知工具: {name}"}
-    else:
-        try:
-            result = fn(args)
-        except Exception as exc:  # noqa: BLE001
-            LOG.exception("工具执行失败 name=%s", name)
-            result = {"ok": False, "error": str(exc)}
+    try:
+        if fn:
+            result: dict[str, Any] = fn(args)
+        else:
+            schedule_result = schedule_tools.dispatch_tool(name, args)
+            result = (
+                schedule_result
+                if schedule_result is not None
+                else {"ok": False, "error": f"未知工具: {name}"}
+            )
+    except Exception as exc:  # noqa: BLE001
+        LOG.exception("工具执行失败 name=%s", name)
+        result = {"ok": False, "error": str(exc)}
     return json.dumps(result, ensure_ascii=False)
