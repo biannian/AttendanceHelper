@@ -165,6 +165,41 @@ class ScheduleStoreTest(unittest.TestCase):
         self.assertEqual(len(notifications), 2)
         self.assertTrue(all(title == "会议提醒" for title, _ in notifications))
 
+    def test_ai_schedule_tools_create_query_update_and_cancel(self) -> None:
+        from attendance_helper.schedule_tools import dispatch_tool
+
+        created = dispatch_tool(
+            "create_schedule_event",
+            {
+                "title": "AI 创建的会议",
+                "event_type": "meeting",
+                "start_at": "2026-12-18 14:00",
+            },
+        )
+        self.assertTrue(created["ok"])
+        self.assertEqual(created["event"]["source"], "ai")
+        self.assertEqual(created["event"]["end_at"], "2026-12-18 15:00:00")
+        self.assertEqual(created["event"]["reminder_minutes_before"], [15])
+
+        event_id = created["event"]["id"]
+        listed = dispatch_tool(
+            "list_schedule_events", {"date": "2026-12-18"}
+        )
+        self.assertEqual(listed["count"], 1)
+
+        updated = dispatch_tool(
+            "update_schedule_event",
+            {"event_id": event_id, "start_at": "2026-12-18 16:00"},
+        )
+        self.assertTrue(updated["ok"])
+        self.assertEqual(updated["event"]["end_at"], "2026-12-18 17:00:00")
+
+        cancelled = dispatch_tool(
+            "cancel_schedule_event", {"event_id": event_id}
+        )
+        self.assertTrue(cancelled["ok"])
+        self.assertEqual(cancelled["event"]["status"], "cancelled")
+
     def test_ai_schedule_intent_routing(self) -> None:
         from attendance_helper.ai_agent import _required_tool_for_request
 
