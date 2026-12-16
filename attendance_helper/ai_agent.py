@@ -56,14 +56,14 @@ def _required_tool_for_request(user_text: str) -> Optional[str]:
     @date 2026/09/01 10:12
     """
     text = re.sub(r"\s+", "", user_text or "").lower()
-    if not text or re.search(r"(?:怎么|如何|能否|可以).*?(?:创建|新增|添加)", text):
+    if not text or re.search(r"(?:怎么|如何).*?(?:创建|新增|添加|安排)", text):
         return None
     # 日程意图优先于待办意图，避免「安排会议」被误识别成普通事项。
     schedule_target = re.search(
         r"(?:会议|评审|沟通|日程|工作安排|个人安排|工作计划)", text
     )
     schedule_id = re.search(
-        r"(?:event[_ ]?id|日程id|日程编号|编号|id)\\s*[#：:]?\\s*(\\d+)",
+        r"(?:event[_ ]?id|日程id|日程编号|编号|id)\s*[#：:]?\s*(\d+)",
         text,
     )
     if schedule_target and re.search(r"(?:取消|撤销|删除)", text) and schedule_id:
@@ -80,8 +80,8 @@ def _required_tool_for_request(user_text: str) -> Optional[str]:
     )
     has_schedule_time = re.search(
         r"(?:今天|明天|后天|大后天|本周|这周|下周|周[一二三四五六日天]"
-        r"|\\d{4}[-/]\\d{1,2}[-/]\\d{1,2}"
-        r"|\\d{1,2}[:：]\\d{2}|\\d{1,2}点|上午|下午|晚上|中午|凌晨)",
+        r"|\d{4}[-/]\d{1,2}[-/]\d{1,2}"
+        r"|\d{1,2}[:：]\d{2}|\d{1,2}点|上午|下午|晚上|中午|凌晨)",
         text,
     )
     if schedule_target and schedule_create_action and has_schedule_time:
