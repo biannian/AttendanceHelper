@@ -149,7 +149,7 @@ class PuzzleCardUiTest(unittest.TestCase):
 
     def test_popup_is_compact_and_has_only_one_action(self) -> None:
         """
-        考勤、两条待办和海龟汤保持在一张小卡片里。
+        考勤、日程和待办预览与海龟汤保持在一张小卡片里。
 
         @author Kai
         @date 2026/10/15 15:53
