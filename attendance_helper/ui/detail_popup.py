@@ -57,23 +57,25 @@ from ..tray_pet import (
 from ..util import format_countdown, format_duration, format_hm
 from .companion_card import CARD_HEIGHT, CompanionCard
 from .woodfish import MeritFloat, WoodfishButton
+from .motion import Motion, animate_window_in, animate_window_out
+from .theme import COLORS
 
 
-# 配色（深色卡片）
-C_BG = QColor("#0F141B")
-C_BG2 = QColor("#152033")
-C_BORDER = QColor("#2A3A4D")
-C_TEXT = QColor("#F9FAFB")
-C_MUTED = QColor("#9CA3AF")
-C_WEAK = QColor("#6B7280")
-C_GREEN = QColor("#4FD1A5")
-C_ORANGE = QColor("#F59E0B")
-C_DONE = QColor("#22C55E")
-C_RED = QColor("#EF4444")
-C_GRAY = QColor("#9CA3AF")
-C_TRACK = QColor("#1F2937")
-C_TODO_DOT = QColor("#60A5FA")
-C_SCHEDULE_DOT = QColor("#A78BFA")
+# 自绘托盘卡片直接引用全局设计令牌，避免出现第二套暗色调色板。
+C_BG = QColor(COLORS["canvas"])
+C_BG2 = QColor(COLORS["surface_alt"])
+C_BORDER = QColor(COLORS["border"])
+C_TEXT = QColor(COLORS["text_strong"])
+C_MUTED = QColor(COLORS["muted"])
+C_WEAK = QColor(COLORS["subtle"])
+C_GREEN = QColor(COLORS["success"])
+C_ORANGE = QColor(COLORS["warning"])
+C_DONE = QColor(COLORS["success"])
+C_RED = QColor(COLORS["danger"])
+C_GRAY = QColor(COLORS["muted"])
+C_TRACK = QColor(COLORS["surface_hover"])
+C_TODO_DOT = QColor(COLORS["info"])
+C_SCHEDULE_DOT = QColor(COLORS["schedule"])
 
 # 左键详情卡统一预览今日工作：下一场日程 + 待办。
 _WORK_PREVIEW_MAX = 3
@@ -244,6 +246,7 @@ class TrayDetailPopup(QWidget):
         self._work_task_total = 0
 
         self._hover_inside = False
+        self._dismissing = False
         self._hide_timer = QTimer(self)
         self._hide_timer.setSingleShot(True)
         self._hide_timer.setInterval(450)
@@ -264,7 +267,7 @@ class TrayDetailPopup(QWidget):
         # 金额只在可见期间从共享累计器取真实统计，不外推未记录秒数。
         self._salary_label = QLabel(self)
         self._salary_label.setTextFormat(Qt.TextFormat.PlainText)
-        self._salary_label.setStyleSheet("color: #74C9AE; font-size: 11px; background: transparent;")
+        self._salary_label.setObjectName("SalaryLabel")
         self._salary_timer = QTimer(self)
         self._salary_timer.setInterval(1000)
         self._salary_timer.timeout.connect(self._refresh_salary)
@@ -765,10 +768,12 @@ class TrayDetailPopup(QWidget):
         @date 2026/08/31 17:45
         """
         self._hide_timer.stop()
+        self._dismissing = False
         self.move(pos)
         self._ignore_outside_until = time.time() + 0.35
         self.show()
         self.raise_()
+        animate_window_in(self, offset=QPoint(0, 7))
         self._install_outside_watch()
 
     def show_at_tray(self, icon_geo: QRect) -> None:
@@ -831,8 +836,15 @@ class TrayDetailPopup(QWidget):
         self._outside_poll.stop()
 
     def dismiss(self) -> None:
-        """立刻隐藏详情。"""
+        """平滑淡出详情卡；鼠标重新进入时可取消退出动画。"""
         self._hide_timer.stop()
+        if not self.isVisible() or self._dismissing:
+            return
+        self._dismissing = True
+        animate_window_out(self, self._finish_dismiss, duration=Motion.TOAST_OUT)
+
+    def _finish_dismiss(self) -> None:
+        self._dismissing = False
         self.hide()
 
     def _should_ignore_outside(self) -> bool:
@@ -864,8 +876,18 @@ class TrayDetailPopup(QWidget):
         self._hide_timer.start()
 
     def cancel_hide(self) -> None:
-        """取消隐藏。"""
+        """取消延迟隐藏，并在鼠标重新进入时中止淡出动画。"""
         self._hide_timer.stop()
+        if self._dismissing:
+            animation = getattr(self, "_attendance_motion_group", None)
+            if animation is not None:
+                try:
+                    animation.stop()
+                except RuntimeError:
+                    pass
+            self._attendance_motion_group = None
+            self._dismissing = False
+            self.setWindowOpacity(1.0)
 
     def _try_hide(self) -> None:
         if not self._hover_inside:

@@ -86,6 +86,9 @@ class ScheduleEventDialog(QDialog):
         reminder_row.addStretch(1)
 
         form = QFormLayout()
+        form.setContentsMargins(18, 16, 18, 12)
+        form.setHorizontalSpacing(18)
+        form.setVerticalSpacing(11)
         form.addRow("标题", self.ed_title)
         form.addRow("类型", self.cb_type)
         form.addRow("开始日期", self.dt_start_date)
@@ -99,8 +102,8 @@ class ScheduleEventDialog(QDialog):
         form.addRow("备注", self.ed_description)
 
         hint = QLabel("时间按本机时区保存；与已有日程重叠时会提示，但仍允许保存。")
+        hint.setObjectName("HintLabel")
         hint.setWordWrap(True)
-        hint.setStyleSheet("color:#7B8492;")
 
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Save
@@ -110,6 +113,8 @@ class ScheduleEventDialog(QDialog):
         buttons.rejected.connect(self.reject)
 
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(24, 22, 24, 20)
+        layout.setSpacing(14)
         layout.addLayout(form)
         layout.addWidget(hint)
         layout.addWidget(buttons)

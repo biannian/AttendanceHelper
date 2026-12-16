@@ -41,6 +41,7 @@ from .schedule_event_dialog import ScheduleEventDialog
 
 
 from .theme import WORK_CENTER_QSS
+from .motion import fade_in_widget
 
 
 class WorkItemDialog(QDialog):
@@ -107,6 +108,9 @@ class WorkItemDialog(QDialog):
         self.cb_reminder.currentIndexChanged.connect(self.stack.setCurrentIndex)
 
         form = QFormLayout()
+        form.setContentsMargins(4, 4, 4, 4)
+        form.setHorizontalSpacing(16)
+        form.setVerticalSpacing(12)
         form.addRow("待办内容", self.ed_title)
         form.addRow("提醒方式", self.cb_reminder)
         form.addRow("", self.stack)
@@ -123,7 +127,7 @@ class WorkItemDialog(QDialog):
         layout.setContentsMargins(24, 22, 24, 20)
         layout.setSpacing(14)
         title = QLabel("把需要完成的事情记下来")
-        title.setStyleSheet("font-size:18px;font-weight:750;color:#F8FAFC;")
+        title.setObjectName("DialogTitle")
         layout.addWidget(title)
         layout.addLayout(form)
         layout.addWidget(buttons)
@@ -192,6 +196,7 @@ class WorkCenterDialog(QDialog):
         subtitle.setObjectName("PageSubtitle")
 
         title_col = QVBoxLayout()
+        title_col.setContentsMargins(0, 0, 0, 0)
         title_col.setSpacing(4)
         title_col.addWidget(eyebrow)
         title_col.addWidget(page_title)
@@ -214,9 +219,9 @@ class WorkCenterDialog(QDialog):
         header_layout.addWidget(self.btn_create, 0, Qt.AlignmentFlag.AlignVCenter)
 
         # Summary cards
-        self.metric_events = self._make_metric("当日安排", "0", "所选日期的日程", "#60A5FA")
-        self.metric_tasks = self._make_metric("待完成", "0", "尚未完成的待办", "#4FD1A5")
-        self.metric_next = self._make_metric("下一场", "--:--", "最近一条日程", "#A78BFA")
+        self.metric_events = self._make_metric("当日安排", "0", "所选日期的日程", "info")
+        self.metric_tasks = self._make_metric("待完成", "0", "尚未完成的待办", "success")
+        self.metric_next = self._make_metric("下一场", "--:--", "最近一条日程", "schedule")
         metrics = QHBoxLayout()
         metrics.setSpacing(12)
         for card in (self.metric_events, self.metric_tasks, self.metric_next):
@@ -232,7 +237,7 @@ class WorkCenterDialog(QDialog):
         self.btn_next.setObjectName("QuietButton")
         self.btn_next.setFixedWidth(38)
         self.lbl_date = QLabel()
-        self.lbl_date.setStyleSheet("font-size:17px;font-weight:750;color:#F8FAFC;")
+        self.lbl_date.setObjectName("DateTitle")
         date_row = QHBoxLayout()
         date_row.addWidget(self.btn_prev)
         date_row.addWidget(self.btn_today)
@@ -260,7 +265,7 @@ class WorkCenterDialog(QDialog):
         self.content = QWidget()
         self.content_layout = QVBoxLayout(self.content)
         self.content_layout.setContentsMargins(0, 0, 0, 12)
-        self.content_layout.setSpacing(16)
+        self.content_layout.setSpacing(18)
 
         self.scroll = QScrollArea()
         self.scroll.setWidgetResizable(True)
@@ -301,7 +306,10 @@ class WorkCenterDialog(QDialog):
         label = QLabel(title)
         label.setObjectName("MetricLabel")
         dot = QLabel("●")
-        dot.setStyleSheet(f"color:{accent};font-size:10px;")
+        dot.setObjectName("MetricDot")
+        dot.setProperty("tone", accent)
+        dot.style().unpolish(dot)
+        dot.style().polish(dot)
         top.addWidget(dot)
         top.addWidget(label)
         top.addStretch(1)
@@ -464,14 +472,12 @@ class WorkCenterDialog(QDialog):
 
         if not records:
             empty = QFrame()
-            empty.setStyleSheet(
-                "QFrame{background:#0D1726;border:1px dashed #2A3D56;border-radius:11px;}"
-            )
+            empty.setObjectName("EmptyStateCard")
             empty_layout = QVBoxLayout(empty)
             empty_layout.setContentsMargins(16, 15, 16, 15)
             empty_layout.setSpacing(5)
             title_label = QLabel(empty_title)
-            title_label.setStyleSheet("font-size:13px;font-weight:700;color:#DCE7F5;")
+            title_label.setObjectName("EmptyStateTitle")
             hint_label = QLabel(empty_hint)
             hint_label.setObjectName("Muted")
             action = QPushButton("＋ 新建")
@@ -484,6 +490,7 @@ class WorkCenterDialog(QDialog):
         else:
             for record in records:
                 section_layout.addWidget(card_builder(record))
+        fade_in_widget(section)
         self.content_layout.addWidget(section)
 
     def _event_card(self, event: dict[str, Any]) -> QFrame:

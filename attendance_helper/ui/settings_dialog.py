@@ -68,6 +68,8 @@ from ..display_strategy import (
     normalize_far_display,
 )
 from ..paths import CONFIG_PATH, ENV_PATH
+from .theme import apply_dialog_theme
+from .motion import fade_in_widget
 
 
 # 远离下班时显示
@@ -102,29 +104,31 @@ class SettingsDialog(QDialog):
         @date 2026/10/15 16:16
         """
         super().__init__(parent)
+        self.setObjectName("SettingsDialog")
+        apply_dialog_theme(self)
         self._on_saved = on_saved
         self.setWindowTitle("考勤助手 · 设置")
-        self.setMinimumWidth(520)
+        self.setMinimumSize(720, 560)
+        self.resize(860, 700)
         self.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint, True)
 
         tip = QLabel(
             f"凭据写入 {ENV_PATH.name}；业务写入 {CONFIG_PATH.name}。"
             "保存后立即生效。"
         )
+        tip.setObjectName("HintLabel")
         tip.setWordWrap(True)
-        tip.setStyleSheet("color: #666; margin-bottom: 6px;")
 
         tabs = QTabWidget()
-        tabs.addTab(self._build_credentials_tab(), "凭据 (.env)")
-        tabs.addTab(self._build_business_tab(), "业务 (config)")
-        tabs.addTab(self._build_ai_tab(), "AI")
-        # 趣味选项按需滚动，不把整个设置窗口撑出屏幕。
-        fun_scroll = QScrollArea()
-        fun_scroll.setWidgetResizable(True)
-        fun_scroll.setFrameShape(QFrame.Shape.NoFrame)
-        fun_scroll.setWidget(self._build_fun_tab())
-        tabs.addTab(fun_scroll, "趣味")
-        tabs.addTab(self._build_api_tab(), "接口 (config)")
+        tabs.setObjectName("SettingsTabs")
+        tabs.addTab(self._scroll_tab(self._build_credentials_tab()), "凭据 (.env)")
+        tabs.addTab(self._scroll_tab(self._build_business_tab()), "业务 (config)")
+        tabs.addTab(self._scroll_tab(self._build_ai_tab()), "AI")
+        tabs.addTab(self._scroll_tab(self._build_fun_tab()), "趣味")
+        tabs.addTab(self._scroll_tab(self._build_api_tab()), "接口 (config)")
+        tabs.currentChanged.connect(
+            lambda index: fade_in_widget(tabs.widget(index))
+        )
 
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Save
@@ -134,11 +138,22 @@ class SettingsDialog(QDialog):
         buttons.rejected.connect(self.reject)
 
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(22, 20, 22, 18)
+        layout.setSpacing(14)
         layout.addWidget(tip)
         layout.addWidget(tabs)
         layout.addWidget(buttons)
 
         self._load_values()
+
+    @staticmethod
+    def _scroll_tab(page: QWidget) -> QScrollArea:
+        """所有设置分页统一使用无边框滚动容器，避免小屏内容被截断。"""
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setWidget(page)
+        return scroll
 
     def _line(self, password: bool = False) -> QLineEdit:
         """创建行编辑框。"""
@@ -152,6 +167,9 @@ class SettingsDialog(QDialog):
         """凭据分页。"""
         w = QWidget()
         form = QFormLayout(w)
+        form.setContentsMargins(18, 18, 18, 18)
+        form.setHorizontalSpacing(18)
+        form.setVerticalSpacing(12)
         # 看板独立访问凭据，保存至业务配置供看板服务读取。
         # OLED 保护开关由看板读取，切换为无固定文字的动态场景。
         self.ck_hub_oled = QCheckBox("开启看板防烧屏模式")
@@ -193,7 +211,7 @@ class SettingsDialog(QDialog):
             "也可以继续手填 Token。开门 Device ID 默认 L40858918，一般不用改。"
         )
         hint.setWordWrap(True)
-        hint.setStyleSheet("color:#888;")
+        hint.setObjectName("HintLabel")
         form.addRow(hint)
         return w
 
@@ -201,6 +219,9 @@ class SettingsDialog(QDialog):
         """业务分页。"""
         w = QWidget()
         form = QFormLayout(w)
+        form.setContentsMargins(18, 18, 18, 18)
+        form.setHorizontalSpacing(18)
+        form.setVerticalSpacing(12)
         self.ed_company = self._line()
         self.sp_target = QDoubleSpinBox()
         self.sp_target.setRange(1.0, 16.0)
@@ -268,7 +289,7 @@ class SettingsDialog(QDialog):
             self.cb_far.addItem(label, value)
         self.lbl_mode_hint = QLabel("")
         self.lbl_mode_hint.setWordWrap(True)
-        self.lbl_mode_hint.setStyleSheet("color:#666;")
+        self.lbl_mode_hint.setObjectName("HintLabel")
         self.cb_display_mode.currentIndexChanged.connect(self._on_display_mode_changed)
 
         form.addRow(QLabel("—— 显示策略 ——"))
@@ -286,7 +307,7 @@ class SettingsDialog(QDialog):
             "显示模式也可在托盘右键切换；临近阈值同时控制倒计时露出与橙色标示。"
         )
         hint.setWordWrap(True)
-        hint.setStyleSheet("color:#888;")
+        hint.setObjectName("HintLabel")
         form.addRow(hint)
         return w
 
@@ -300,6 +321,9 @@ class SettingsDialog(QDialog):
         """
         w = QWidget()
         form = QFormLayout(w)
+        form.setContentsMargins(18, 18, 18, 18)
+        form.setHorizontalSpacing(18)
+        form.setVerticalSpacing(12)
         self.ed_ai_token = self._line(password=True)
         self.ed_ai_base = self._line()
         self.ed_ai_model = self._line()
@@ -343,7 +367,7 @@ class SettingsDialog(QDialog):
             "搜网与读文件默认关闭，启用后才出现在工具列表。"
         )
         hint.setWordWrap(True)
-        hint.setStyleSheet("color:#888;")
+        hint.setObjectName("HintLabel")
         form.addRow(hint)
         return w
 
@@ -357,6 +381,9 @@ class SettingsDialog(QDialog):
         """
         w = QWidget()
         form = QFormLayout(w)
+        form.setContentsMargins(18, 18, 18, 18)
+        form.setHorizontalSpacing(18)
+        form.setVerticalSpacing(12)
         self.ck_fun = QCheckBox("启用趣味功能")
         self.ck_pet = QCheckBox("启用托盘宠物")
         self.cb_pet = QComboBox()
@@ -452,7 +479,7 @@ class SettingsDialog(QDialog):
             "外卖提醒仅工作日触发，每天一次。"
         )
         hint.setWordWrap(True)
-        hint.setStyleSheet("color:#888;")
+        hint.setObjectName("HintLabel")
         form.addRow(hint)
         self._refresh_pet_preview()
         self.cb_fun_card.currentIndexChanged.connect(self._sync_fun_options)
@@ -563,6 +590,9 @@ class SettingsDialog(QDialog):
         """接口分页。"""
         w = QWidget()
         form = QFormLayout(w)
+        form.setContentsMargins(18, 18, 18, 18)
+        form.setHorizontalSpacing(18)
+        form.setVerticalSpacing(12)
         self.ed_att_api = self._line()
         self.ed_att_id = self._line()
         self.ed_att_app = self._line()

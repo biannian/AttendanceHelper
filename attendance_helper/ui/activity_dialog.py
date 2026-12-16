@@ -41,43 +41,13 @@ from ..activity_classify import (
 from ..activity_tracker import ActivityTracker, UsageView
 from .. import playground
 from ..config import S
-
-# 与周月统计同一套暗色，避免使用时长窗口突出来一块白底
-_DIALOG_QSS = """
-QDialog { background-color: #0F141B; color: #E5E7EB; }
-QLabel { color: #E5E7EB; }
-QPushButton {
-    background-color: #243044;
-    color: #E5E7EB;
-    border: 1px solid #334155;
-    border-radius: 6px;
-    padding: 6px 12px;
-}
-QPushButton:hover { background-color: #2E3C54; }
-QPushButton:disabled { color: #6B7280; background-color: #1A2230; }
-QHeaderView::section {
-    background-color: #1A2332;
-    color: #CBD5E1;
-    border: none;
-    border-bottom: 1px solid #2A3548;
-    padding: 6px;
-    font-weight: 600;
-}
-QTableWidget {
-    background-color: #121820;
-    border: 1px solid #2A3548;
-    gridline-color: #2A3548;
-    color: #E5E7EB;
-    outline: none;
-}
-QTableWidget::item:selected { background-color: #1A3D32; }
-"""
+from .theme import COLORS, apply_dialog_theme
 
 _CAT_COLOR = {
-    CAT_WORK: QColor("#4ADE80"),
-    CAT_SLACK: QColor("#FBBF24"),
-    CAT_REST: QColor("#93C5FD"),
-    CAT_UNKNOWN: QColor("#94A3B8"),
+    CAT_WORK: QColor(COLORS["success"]),
+    CAT_SLACK: QColor(COLORS["warning"]),
+    CAT_REST: QColor(COLORS["info"]),
+    CAT_UNKNOWN: QColor(COLORS["muted"]),
 }
 
 
@@ -99,6 +69,8 @@ class ActivityDialog(QDialog):
         @date 2026/10/15 14:17
         """
         super().__init__()
+        self.setObjectName("ActivityDialog")
+        apply_dialog_theme(self)
         # 统计日期及累计器保留原有操作语义；游乐场窗口按需创建。
         self._tracker = tracker
         self._day = date.today()
@@ -106,13 +78,12 @@ class ActivityDialog(QDialog):
         self.setMinimumSize(520, 520)
         self.resize(560, 620)
         self.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint, True)
-        self.setStyleSheet(_DIALOG_QSS)
 
         self._btn_prev = QPushButton("◀ 前一天")
         self._btn_next = QPushButton("后一天 ▶")
         self._lbl_day = QLabel()
+        self._lbl_day.setObjectName("DateTitle")
         self._lbl_day.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self._lbl_day.setStyleSheet("font-size:15px; font-weight:600;")
 
         nav = QHBoxLayout()
         nav.addWidget(self._btn_prev)
@@ -137,8 +108,8 @@ class ActivityDialog(QDialog):
 
         # 只提示今天的故事场景，不再引入独立养成面板。
         self._lbl_growth = QLabel()
+        self._lbl_growth.setObjectName("GrowthHint")
         self._lbl_growth.setWordWrap(True)
-        self._lbl_growth.setStyleSheet("color:#4FD1A5; font-size:12px;")
 
         idle_minutes = max(1, IDLE_REST_SECONDS // 60)
         self._lbl_hint = QLabel(
@@ -146,8 +117,8 @@ class ActivityDialog(QDialog):
             "助手没开着、手动暂停，或一次断档超过 4 小时，不会补进总额。"
             "浏览器按当前标签的网址区分工作和摸鱼，只记域名，不保存完整地址。"
         )
+        self._lbl_hint.setObjectName("UsageHint")
         self._lbl_hint.setWordWrap(True)
-        self._lbl_hint.setStyleSheet("color:#94A3B8; font-size:12px;")
 
         self._table = QTableWidget(0, 3)
         self._table.setHorizontalHeaderLabels(["软件", "时长", "归类"])
@@ -187,6 +158,8 @@ class ActivityDialog(QDialog):
         action_row.addWidget(self._btn_close)
 
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(22, 20, 22, 18)
+        layout.setSpacing(12)
         layout.addLayout(nav)
         layout.addLayout(metrics)
         layout.addWidget(self._lbl_growth)
@@ -276,8 +249,7 @@ class ActivityDialog(QDialog):
         @date 2026/09/29 15:12
         """
         label = QLabel()
-        color = _CAT_COLOR[category].name()
-        label.setStyleSheet(f"color:{color}; font-size:16px; font-weight:600;")
+        label.setObjectName("ActivityMetric" + category.title())
         label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         return label
 

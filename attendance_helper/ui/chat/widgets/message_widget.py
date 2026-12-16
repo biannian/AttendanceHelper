@@ -87,7 +87,7 @@ class UserMessageWidget(MessageWidget):
 
     @author Kai
     @date 2026/08/05 16:44
-    @description 右对齐浅色气泡
+    @description 右对齐深色主题消息气泡
     """
 
     def __init__(self, text: str = "", parent=None) -> None:
@@ -224,10 +224,10 @@ class EmptyStateWidget(QWidget):
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
         title = QLabel("今天想先办哪件事？")
-        title.setStyleSheet("font-size:22px;font-weight:700;color:#111827;")
+        title.setObjectName("EmptyStateTitle")
         title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         desc = QLabel("可以问「还差多久下班」，也可以问「今天摸鱼了多久」。")
-        desc.setStyleSheet("font-size:14px;color:#6B7280;")
+        desc.setObjectName("EmptyStateDescription")
         desc.setAlignment(Qt.AlignmentFlag.AlignCenter)
         desc.setWordWrap(True)
 

@@ -91,6 +91,8 @@ from .detail_popup import TrayDetailPopup
 from .diagnostics_dialog import DiagnosticsDialog
 from .work_center_dialog import WorkCenterDialog
 from .reminder_toast import ReminderToast
+from .motion import install_motion_system
+from .theme import apply_app_theme
 from .settings_dialog import SettingsDialog
 from .setup_wizard import FirstRunWizard
 from .stats_dialog import StatsDialog
@@ -253,6 +255,9 @@ def build_tray_app() -> QApplication:
 
     install_device_verify_invoker()
     app.setApplicationName("AttendanceHelper")
+    # 所有窗口使用同一套控件皮肤与动效，不再由各页面各自定义基础样式。
+    apply_app_theme(app)
+    install_motion_system(app)
 
     # SQLite / 成就预置 / 使用时长
     init_db()
