@@ -200,7 +200,7 @@ class SettingsDialog(QDialog):
             "也可以继续手填 Token。开门 Device ID 默认 L40858918，一般不用改。"
         )
         hint.setWordWrap(True)
-        hint.setStyleSheet("color:#888;")
+        hint.setObjectName("HintLabel")
         form.addRow(hint)
         return w
 
@@ -275,7 +275,7 @@ class SettingsDialog(QDialog):
             self.cb_far.addItem(label, value)
         self.lbl_mode_hint = QLabel("")
         self.lbl_mode_hint.setWordWrap(True)
-        self.lbl_mode_hint.setStyleSheet("color:#666;")
+        self.lbl_mode_hint.setObjectName("HintLabel")
         self.cb_display_mode.currentIndexChanged.connect(self._on_display_mode_changed)
 
         form.addRow(QLabel("—— 显示策略 ——"))
@@ -293,7 +293,7 @@ class SettingsDialog(QDialog):
             "显示模式也可在托盘右键切换；临近阈值同时控制倒计时露出与橙色标示。"
         )
         hint.setWordWrap(True)
-        hint.setStyleSheet("color:#888;")
+        hint.setObjectName("HintLabel")
         form.addRow(hint)
         return w
 
@@ -350,7 +350,7 @@ class SettingsDialog(QDialog):
             "搜网与读文件默认关闭，启用后才出现在工具列表。"
         )
         hint.setWordWrap(True)
-        hint.setStyleSheet("color:#888;")
+        hint.setObjectName("HintLabel")
         form.addRow(hint)
         return w
 
@@ -459,7 +459,7 @@ class SettingsDialog(QDialog):
             "外卖提醒仅工作日触发，每天一次。"
         )
         hint.setWordWrap(True)
-        hint.setStyleSheet("color:#888;")
+        hint.setObjectName("HintLabel")
         form.addRow(hint)
         self._refresh_pet_preview()
         self.cb_fun_card.currentIndexChanged.connect(self._sync_fun_options)
