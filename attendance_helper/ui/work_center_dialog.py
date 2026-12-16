@@ -41,6 +41,7 @@ from .schedule_event_dialog import ScheduleEventDialog
 
 
 from .theme import WORK_CENTER_QSS
+from .motion import fade_in_widget
 
 
 class WorkItemDialog(QDialog):
@@ -483,6 +484,7 @@ class WorkCenterDialog(QDialog):
         else:
             for record in records:
                 section_layout.addWidget(card_builder(record))
+        fade_in_widget(section)
         self.content_layout.addWidget(section)
 
     def _event_card(self, event: dict[str, Any]) -> QFrame:
