@@ -98,6 +98,12 @@ QLabel#ActivityMetricRest { color: #83B9FA; }
 QLabel#ActivityMetricUnknown { color: #91A2B8; }
 QLabel#GrowthHint { color: #55C9A6; font-size: 12px; }
 QLabel#UsageHint { color: #91A2B8; font-size: 12px; }
+QLabel#MetricDot { font-size: 10px; }
+QLabel#MetricDot[tone="info"] { color: #83B9FA; }
+QLabel#MetricDot[tone="success"] { color: #55C9A6; }
+QLabel#MetricDot[tone="schedule"] { color: #A78BFA; }
+QLabel#ProgressStatus { color: #91A2B8; font-size: 12px; }
+QLabel#ProgressStatus[state="warning"] { color: #F2B866; }
 QLabel#MetricValue {
     color: #F8FAFC;
     font-size: 22px;
