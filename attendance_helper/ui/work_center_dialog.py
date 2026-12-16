@@ -216,9 +216,9 @@ class WorkCenterDialog(QDialog):
         header_layout.addWidget(self.btn_create, 0, Qt.AlignmentFlag.AlignVCenter)
 
         # Summary cards
-        self.metric_events = self._make_metric("当日安排", "0", "所选日期的日程", COLORS["info"])
-        self.metric_tasks = self._make_metric("待完成", "0", "尚未完成的待办", COLORS["success"])
-        self.metric_next = self._make_metric("下一场", "--:--", "最近一条日程", COLORS["schedule"])
+        self.metric_events = self._make_metric("当日安排", "0", "所选日期的日程", "info")
+        self.metric_tasks = self._make_metric("待完成", "0", "尚未完成的待办", "success")
+        self.metric_next = self._make_metric("下一场", "--:--", "最近一条日程", "schedule")
         metrics = QHBoxLayout()
         metrics.setSpacing(12)
         for card in (self.metric_events, self.metric_tasks, self.metric_next):
@@ -303,7 +303,10 @@ class WorkCenterDialog(QDialog):
         label = QLabel(title)
         label.setObjectName("MetricLabel")
         dot = QLabel("●")
-        dot.setStyleSheet(f"color:{accent};font-size:10px;")
+        dot.setObjectName("MetricDot")
+        dot.setProperty("tone", accent)
+        dot.style().unpolish(dot)
+        dot.style().polish(dot)
         top.addWidget(dot)
         top.addWidget(label)
         top.addStretch(1)
