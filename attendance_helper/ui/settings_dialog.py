@@ -68,6 +68,7 @@ from ..display_strategy import (
     normalize_far_display,
 )
 from ..paths import CONFIG_PATH, ENV_PATH
+from .theme import apply_dialog_theme
 
 
 # 远离下班时显示
@@ -102,19 +103,23 @@ class SettingsDialog(QDialog):
         @date 2026/10/15 16:16
         """
         super().__init__(parent)
+        self.setObjectName("SettingsDialog")
+        apply_dialog_theme(self)
         self._on_saved = on_saved
         self.setWindowTitle("考勤助手 · 设置")
-        self.setMinimumWidth(520)
+        self.setMinimumSize(720, 560)
+        self.resize(860, 700)
         self.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint, True)
 
         tip = QLabel(
             f"凭据写入 {ENV_PATH.name}；业务写入 {CONFIG_PATH.name}。"
             "保存后立即生效。"
         )
+        tip.setObjectName("HintLabel")
         tip.setWordWrap(True)
-        tip.setStyleSheet("color: #666; margin-bottom: 6px;")
 
         tabs = QTabWidget()
+        tabs.setObjectName("SettingsTabs")
         tabs.addTab(self._build_credentials_tab(), "凭据 (.env)")
         tabs.addTab(self._build_business_tab(), "业务 (config)")
         tabs.addTab(self._build_ai_tab(), "AI")
@@ -134,6 +139,8 @@ class SettingsDialog(QDialog):
         buttons.rejected.connect(self.reject)
 
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(22, 20, 22, 18)
+        layout.setSpacing(14)
         layout.addWidget(tip)
         layout.addWidget(tabs)
         layout.addWidget(buttons)
