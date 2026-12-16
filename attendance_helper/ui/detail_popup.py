@@ -57,6 +57,7 @@ from ..tray_pet import (
 from ..util import format_countdown, format_duration, format_hm
 from .companion_card import CARD_HEIGHT, CompanionCard
 from .woodfish import MeritFloat, WoodfishButton
+from .motion import animate_window_in
 
 
 # 配色（深色卡片）
@@ -769,6 +770,7 @@ class TrayDetailPopup(QWidget):
         self._ignore_outside_until = time.time() + 0.35
         self.show()
         self.raise_()
+        animate_window_in(self, offset=QPoint(0, 7))
         self._install_outside_watch()
 
     def show_at_tray(self, icon_geo: QRect) -> None:
