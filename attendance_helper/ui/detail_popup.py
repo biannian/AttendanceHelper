@@ -13,7 +13,7 @@ from __future__ import annotations
 import ctypes
 import sys
 import time
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime, time as dt_time, timedelta
 from typing import Optional
 
 from PySide6.QtCore import QEvent, QObject, QPoint, QRect, QRectF, Qt, QTimer
@@ -344,7 +344,7 @@ class TrayDetailPopup(QWidget):
         @date 2026/12/16
         """
         now = datetime.now()
-        day_end = datetime.combine(now.date() + timedelta(days=1), time.min)
+        day_end = datetime.combine(now.date() + timedelta(days=1), dt_time.min)
         try:
             events = schedule_service.list_events(
                 start_at=now.strftime("%Y-%m-%d %H:%M:%S"),
