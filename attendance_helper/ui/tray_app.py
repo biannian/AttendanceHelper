@@ -481,7 +481,7 @@ def build_tray_app() -> QApplication:
         tip = build_fun_tooltip(summary)
         fun_line = fun_situation_line(summary)
         tray.setToolTip(
-            f"{tip}\n未完成事项 {open_n}"
+            f"{tip}\n未完成待办 {open_n}"
             + (f"\n{fun_line}" if fun_line and fun_line not in tip else "")
             + "\n（左键详情 · 双击开门）"
         )
