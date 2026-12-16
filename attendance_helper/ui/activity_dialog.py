@@ -41,37 +41,7 @@ from ..activity_classify import (
 from ..activity_tracker import ActivityTracker, UsageView
 from .. import playground
 from ..config import S
-
-# 与周月统计同一套暗色，避免使用时长窗口突出来一块白底
-_DIALOG_QSS = """
-QDialog { background-color: #0F141B; color: #E5E7EB; }
-QLabel { color: #E5E7EB; }
-QPushButton {
-    background-color: #243044;
-    color: #E5E7EB;
-    border: 1px solid #334155;
-    border-radius: 6px;
-    padding: 6px 12px;
-}
-QPushButton:hover { background-color: #2E3C54; }
-QPushButton:disabled { color: #6B7280; background-color: #1A2230; }
-QHeaderView::section {
-    background-color: #1A2332;
-    color: #CBD5E1;
-    border: none;
-    border-bottom: 1px solid #2A3548;
-    padding: 6px;
-    font-weight: 600;
-}
-QTableWidget {
-    background-color: #121820;
-    border: 1px solid #2A3548;
-    gridline-color: #2A3548;
-    color: #E5E7EB;
-    outline: none;
-}
-QTableWidget::item:selected { background-color: #1A3D32; }
-"""
+from .theme import apply_dialog_theme
 
 _CAT_COLOR = {
     CAT_WORK: QColor("#4ADE80"),
@@ -99,6 +69,8 @@ class ActivityDialog(QDialog):
         @date 2026/10/15 14:17
         """
         super().__init__()
+        self.setObjectName("ActivityDialog")
+        apply_dialog_theme(self)
         # 统计日期及累计器保留原有操作语义；游乐场窗口按需创建。
         self._tracker = tracker
         self._day = date.today()
@@ -106,7 +78,6 @@ class ActivityDialog(QDialog):
         self.setMinimumSize(520, 520)
         self.resize(560, 620)
         self.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint, True)
-        self.setStyleSheet(_DIALOG_QSS)
 
         self._btn_prev = QPushButton("◀ 前一天")
         self._btn_next = QPushButton("后一天 ▶")
