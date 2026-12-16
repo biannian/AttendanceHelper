@@ -228,7 +228,7 @@ def dispatch_tool(name: str, args: dict[str, Any]) -> Optional[dict[str, Any]]:
                 "title", "event_type", "start_at", "end_at", "all_day",
                 "location", "meeting_url", "description",
             ):
-                if key in args:
+                if key in args and args[key] is not None:
                     changes[key] = args[key]
             if args.get("reminder_minutes_before") is not None:
                 changes["reminders"] = args["reminder_minutes_before"]
