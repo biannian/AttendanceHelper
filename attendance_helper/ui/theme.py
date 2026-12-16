@@ -103,6 +103,8 @@ QLabel#MetricValue {
     font-size: 22px;
     font-weight: 750;
 }
+QLabel#StatsMetricValue { color: #F8FAFC; font-size: 15px; font-weight: 650; }
+QFrame#MetricSeparator { background: #26384F; max-width: 1px; }
 QLabel#MetricLabel {
     color: #91A2B8;
     font-size: 11px;
