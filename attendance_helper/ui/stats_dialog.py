@@ -529,7 +529,7 @@ class StatsDialog(QDialog):
         lbl_name.setObjectName("MetricLabel")
         lbl_val = QLabel("--")
         lbl_val.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        lbl_val.setObjectName("MetricValue")
+        lbl_val.setObjectName("StatsMetricValue")
         col.addWidget(lbl_name)
         col.addWidget(lbl_val)
         return cell, lbl_name, lbl_val
