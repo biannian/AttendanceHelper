@@ -457,7 +457,7 @@ class StatsDialog(QDialog):
                 metrics_layout.addWidget(sep)
 
         self.lbl_progress = QLabel(f"范围：{range_tip}")
-        self.lbl_progress.setObjectName("HintLabel")
+        self.lbl_progress.setObjectName("ProgressStatus")
         self.lbl_progress.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
 
         # 月份切换条（仅月视图）
@@ -712,15 +712,13 @@ class StatsDialog(QDialog):
         notice = build_validity_notice(
             self._records, self._holidays, self._days, self._today
         )
+        self.lbl_progress.setProperty(
+            "state", "warning" if notice and "无效" in notice else "normal"
+        )
+        self.lbl_progress.style().unpolish(self.lbl_progress)
+        self.lbl_progress.style().polish(self.lbl_progress)
         if notice:
             tip = tip + "\n" + notice
-            self.lbl_progress.setStyleSheet(
-                "color:#FBBF24; font-size:12px;"
-                if "无效" in notice
-                else "color:#94A3B8; font-size:12px;"
-            )
-        else:
-            self.lbl_progress.setStyleSheet("color:#94A3B8; font-size:12px;")
         self.lbl_progress.setText(tip)
         self._paint_calendar()
 
