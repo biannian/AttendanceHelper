@@ -217,6 +217,24 @@ class ScheduleStoreTest(unittest.TestCase):
         )
         self.assertIsNone(_required_tool_for_request("怎么安排会议"))
 
+    def test_schema_v2_upgrades_without_losing_existing_items(self) -> None:
+        item = items_store.create_item("升级前的待办")
+        with db.db_conn() as conn:
+            conn.execute(
+                "UPDATE meta SET value = '2' WHERE key = 'schema_version'"
+            )
+
+        db._INITIALIZED = False
+        db.init_db()
+
+        self.assertEqual(items_store.get_item(item.id).title, "升级前的待办")
+        with db.db_conn() as conn:
+            version = conn.execute(
+                "SELECT value FROM meta WHERE key = 'schema_version'"
+            ).fetchone()["value"]
+        self.assertEqual(version, "3")
+        self.assertEqual(schedule_service.list_events(), [])
+
     def test_legacy_items_remain_separate_and_untouched(self) -> None:
         item = items_store.create_item("旧待办")
         schedule_service.create_event(
