@@ -40,7 +40,7 @@ from .. import items_store, schedule_service, schedule_store
 from .schedule_event_dialog import ScheduleEventDialog
 
 
-from .theme import COLORS, WORK_CENTER_QSS
+from .theme import WORK_CENTER_QSS
 from .motion import fade_in_widget
 
 
