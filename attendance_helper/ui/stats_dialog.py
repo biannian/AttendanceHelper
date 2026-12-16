@@ -36,26 +36,28 @@ from ..holiday import DayHolidayInfo, prefetch_holidays
 from ..paths import LOG
 from ..util import format_duration, format_hm
 from .theme import apply_dialog_theme
+from .theme import COLORS
 
 WEEKDAY_HEADERS = ["一", "二", "三", "四", "五", "六", "日"]
 
-# 暗色日历配色
-C_TODAY_BG = QColor("#1A3D32")
-C_EMPTY = QColor("#151A22")
-C_DAY_BG = QColor("#1C2430")
-C_WEEKEND_BG = QColor("#1A2030")
-C_HOLIDAY_BG = QColor("#2A1C24")
-C_MAKEUP_BG = QColor("#2A241C")
-C_MUTED = QColor("#8B95A5")
-C_OK = QColor("#4ADE80")
-C_MISS = QColor("#FBBF24")
-C_ERR = QColor("#F87171")
-C_FUTURE = QColor("#6B7280")
-C_HOLIDAY_FG = QColor("#FB7185")
-C_WEEKEND_FG = QColor("#94A3B8")
-C_VALID = QColor("#34D399")
-C_INVALID = QColor("#FB7185")
-C_WARN = QColor("#FBBF24")
+# 日历语义色全部来自全局设计令牌。
+C_TODAY_BG = QColor(COLORS["success_soft"])
+C_EMPTY = QColor(COLORS["surface_input"])
+C_DAY_BG = QColor(COLORS["surface"])
+C_WEEKEND_BG = QColor(COLORS["surface_alt"])
+C_HOLIDAY_BG = QColor(COLORS["danger_soft"])
+C_MAKEUP_BG = QColor(COLORS["warning_soft"])
+C_MUTED = QColor(COLORS["muted"])
+C_OK = QColor(COLORS["success"])
+C_MISS = QColor(COLORS["warning"])
+C_ERR = QColor(COLORS["danger"])
+C_FUTURE = QColor(COLORS["subtle"])
+C_HOLIDAY_FG = QColor(COLORS["danger"])
+C_WEEKEND_FG = QColor(COLORS["muted"])
+C_VALID = QColor(COLORS["success"])
+C_INVALID = QColor(COLORS["danger"])
+C_WARN = QColor(COLORS["warning"])
+
 
 def week_days(anchor: Optional[date] = None) -> list[date]:
     """
