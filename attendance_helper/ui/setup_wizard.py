@@ -82,6 +82,9 @@ class FirstRunWizard(QDialog):
         self.ed_door.setPlaceholderText(DEFAULT_DOOR_SERIAL)
 
         form = QFormLayout()
+        form.setContentsMargins(0, 8, 0, 8)
+        form.setHorizontalSpacing(16)
+        form.setVerticalSpacing(12)
         form.addRow("登录账号", self.ed_username)
         form.addRow("登录密码", self.ed_password)
         form.addRow("登录 Token", self.ed_token)
