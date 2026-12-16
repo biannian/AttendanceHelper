@@ -41,8 +41,7 @@ from ..activity_classify import (
 from ..activity_tracker import ActivityTracker, UsageView
 from .. import playground
 from ..config import S
-from .theme import COLORS
-from .theme import apply_dialog_theme
+from .theme import COLORS, apply_dialog_theme
 
 _CAT_COLOR = {
     CAT_WORK: QColor(COLORS["success"]),
