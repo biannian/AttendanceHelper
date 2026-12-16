@@ -36,10 +36,8 @@ class Motion:
     TOAST_IN = 230
     TOAST_OUT = 150
     CONTENT_IN = 150
-    PRESS = 130
     WOODFISH = 180
     MERIT_FLOAT = 650
-    PET_FRAME_IDLE = 180
 
 
 _EASE_OUT = QEasingCurve.Type.OutCubic
@@ -58,12 +56,15 @@ class DialogMotionFilter(QObject):
             and watched.isWindow()
             and not bool(watched.property("motionDisabled"))
         ):
+            is_toast = watched.objectName() == "ReminderToast"
+            duration = Motion.TOAST_IN if is_toast else Motion.DIALOG_IN
+            offset = QPoint(0, 12 if is_toast else 8)
             QTimer.singleShot(
                 0,
-                lambda widget=watched: animate_window_in(
+                lambda widget=watched, ms=duration, shift=offset: animate_window_in(
                     widget,
-                    duration=Motion.DIALOG_IN,
-                    offset=QPoint(0, 8),
+                    duration=ms,
+                    offset=shift,
                 ),
             )
         return False
