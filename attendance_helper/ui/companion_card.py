@@ -19,6 +19,7 @@ from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWi
 from .. import playground as game
 from ..activity_tracker import get_activity_tracker
 from ..config import S
+from .theme import APP_QSS
 
 # 沿用轻卡片尺寸，换题不改变左键页面的布局。
 CARD_HEIGHT = 116
@@ -47,35 +48,32 @@ class CompanionCard(QWidget):
         self._hint_shown = False
         self._round = 0
         self._last_refresh = time.monotonic()
+        self.setObjectName("CompanionCard")
         self.setFixedHeight(CARD_HEIGHT)
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
-        self.setStyleSheet(
-            "CompanionCard { background: #162435; border-radius: 9px; }"
-            "QLabel { background: transparent; border: none; color: #DCE6F0; font-size: 12px; }"
-            "QPushButton { color: #73DDB7; background: #1D3B3B; border: none;"
-            "border-radius: 5px; padding: 3px 10px; font-size: 12px; }"
-            "QPushButton:hover { background: #28504B; }"
-        )
+        self.setStyleSheet(APP_QSS)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(10, 7, 10, 7)
         layout.setSpacing(3)
         self.heading = QLabel()
-        self.heading.setStyleSheet("color: #8DA7B7; font-size: 11px;")
+        self.heading.setObjectName("CompanionHeading")
         self.heading.setFixedHeight(16)
         layout.addWidget(self.heading)
         self.body = QLabel()
+        self.body.setObjectName("CompanionBody")
         self.body.setTextFormat(Qt.TextFormat.PlainText)
         self.body.setWordWrap(True)
         self.body.setFixedHeight(48)
         layout.addWidget(self.body)
         row = QHBoxLayout()
         self.action = QPushButton()
+        self.action.setObjectName("CompanionAction")
         self.action.setFixedHeight(24)
         self.action.clicked.connect(self._act)
         row.addWidget(self.action)
         row.addStretch()
         self.note = QLabel()
-        self.note.setStyleSheet("color: #7891A4; font-size: 10px;")
+        self.note.setObjectName("CompanionNote")
         row.addWidget(self.note)
         layout.addLayout(row)
         self._timer = QTimer(self)
