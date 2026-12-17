@@ -9,11 +9,11 @@ from pathlib import Path
 
 
 def create_server():
-    """创建同进程服务。@return Uvicorn 服务 @author Kai @date 2026/10/26 10:43"""
-    # 源码启动时补入项目根目录；打包后模块及静态资源均已内置。
+    """创建同进程服务。@return Uvicorn 服务 @author Kai @date 2026/12/17 16:02"""
+    # 优先查找仓库内的看板，同时兼容同级目录。打包后依赖已内置。
     root = Path(__file__).resolve().parents[1]
     if not getattr(sys, "frozen", False):
-        sys.path.insert(0, str(root.parent))
+        sys.path[0:0] = [str(root), str(root.parent)]
         os.environ.setdefault("DESK_HUB_SOURCE", str(root))
     import uvicorn
     from desk_hub.server import app

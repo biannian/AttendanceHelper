@@ -1,4 +1,4 @@
-﻿# Copyright (c) iGroup. All rights reserved.
+# Copyright (c) iGroup. All rights reserved.
 # @author Kai @date 2026/10/26 10:43
 # @description 打包单 EXE 考勤助手及内置看板静态资源。
 # 默认只打单文件 exe。目录版冷启动更快，但只有显式传入 -OnedirOnly 才打。
@@ -67,6 +67,14 @@ New-Item -ItemType Directory -Force -Path $dist | Out-Null
 $configExample = Join-Path $PSScriptRoot "config.example.json"
 $petDir = Join-Path $PSScriptRoot "attendance_helper\pet"
 $entry = Join-Path $PSScriptRoot "attendance_tray.py"
+# @author Kai @date 2026/12/17 16:02：源码移到仓库根目录后，支持内嵌或同级的看板检出。
+$hub = Join-Path $PSScriptRoot "desk_hub"
+if (!(Test-Path -LiteralPath (Join-Path $hub "static\index.html") -PathType Leaf)) {
+    $hub = Join-Path (Split-Path $PSScriptRoot -Parent) "desk_hub"
+}
+if (!(Test-Path -LiteralPath (Join-Path $hub "static\index.html") -PathType Leaf)) {
+    throw "Missing Desk Hub source. Check out desk_hub inside or alongside this repository."
+}
 # @author Kai @date 2026/10/26 10:57：显式绑定 Python 配套 OpenSSL，避免从系统 PATH 混入 Poppler 等工具的同名 DLL。
 
 # Keep package small: do NOT --collect-all PySide6 (pulls WebEngine/3D/etc).
@@ -81,8 +89,8 @@ $commonArgs = @(
     "--add-binary", ($nativeDependencies.crypto + ";."),
     "--add-binary", ($nativeDependencies.ssl + ";."),
     # 内置看板模块与资源，运行时无需 DeskHub.exe。
-    "--paths", (Split-Path $PSScriptRoot -Parent),
-    "--add-data", "$(Split-Path $PSScriptRoot -Parent)\desk_hub\static;desk_hub\static",
+    "--paths", (Split-Path $hub -Parent),
+    "--add-data", "$(Join-Path $hub 'static');desk_hub\static",
     "--hidden-import", "desk_hub.server",
     "--hidden-import", "uvicorn.logging",
     "--hidden-import", "uvicorn.loops.auto",

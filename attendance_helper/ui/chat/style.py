@@ -29,6 +29,7 @@ TOOL_LABELS: dict[str, str] = {
     "list_dir": "列出目录",
     "ls": "列出目录",
     "dir": "列出目录",
+    # 直播工具在聊天中以中文显示操作结果。
     "list_ambient_sources": "查看大屏画面",
     "add_ambient_source": "添加大屏画面",
     "update_ambient_source": "修改大屏画面",

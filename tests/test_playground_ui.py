@@ -232,6 +232,33 @@ class PuzzleCardUiTest(unittest.TestCase):
         dialog.filter_buttons["all"].click()
         self.assertEqual(dialog.content_layout.count(), 2)
 
+    def test_work_center_combines_schedule_and_tasks_in_one_window(self) -> None:
+        """工作中心同屏展示日程和待办，并在同一窗口内切换筛选。"""
+        now = datetime.now()
+        schedule_start = datetime.combine(now.date(), datetime.min.time())
+        schedule_service.create_event(
+            "跨部门评审",
+            start_at=schedule_start.strftime("%Y-%m-%d %H:%M:%S"),
+            end_at=(schedule_start + timedelta(days=1)).strftime("%Y-%m-%d %H:%M:%S"),
+            event_type="meeting",
+            all_day=True,
+        )
+        create_item("整理接口文档")
+
+        dialog = WorkCenterDialog()
+        self.addCleanup(dialog.close)
+        self.assertEqual(dialog.windowTitle(), "工作中心 · AttendanceHelper")
+        self.assertEqual(dialog.content_layout.count(), 2)
+        self.assertEqual(dialog.metric_events._value_label.text(), "1")
+        self.assertEqual(dialog.metric_tasks._value_label.text(), "1")
+
+        dialog.filter_buttons["events"].click()
+        self.assertEqual(dialog.content_layout.count(), 1)
+        dialog.filter_buttons["tasks"].click()
+        self.assertEqual(dialog.content_layout.count(), 1)
+        dialog.filter_buttons["all"].click()
+        self.assertEqual(dialog.content_layout.count(), 2)
+
     def test_settings_retire_adventure_and_save_puzzle(self) -> None:
         """
         设置不再提供冒险入口，旧冒险配置自动迁移到海龟汤。
