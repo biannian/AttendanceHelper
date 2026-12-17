@@ -26,6 +26,7 @@ from PySide6.QtWidgets import (
 
 from .. import schedule_service, schedule_store
 from .schedule_event_dialog import ScheduleEventDialog
+from .theme import COLORS, apply_dialog_theme
 
 TYPE_LABELS = {
     "meeting": "会议",
@@ -33,9 +34,9 @@ TYPE_LABELS = {
     "personal": "个人",
 }
 TYPE_COLORS = {
-    "meeting": QColor("#2563EB"),
-    "work": QColor("#059669"),
-    "personal": QColor("#8B5CF6"),
+    "meeting": QColor(COLORS["accent"]),
+    "work": QColor(COLORS["success"]),
+    "personal": QColor(COLORS["schedule"]),
 }
 STATUS_LABELS = {
     "scheduled": "已安排",
@@ -49,8 +50,10 @@ class ScheduleDialog(QDialog):
 
     def __init__(self, parent: Optional[QWidget] = None) -> None:
         super().__init__(parent)
+        self.setObjectName("LegacyScheduleDialog")
+        apply_dialog_theme(self)
         self.setWindowTitle("AttendanceHelper · 日程中心")
-        self.resize(980, 650)
+        self.resize(1040, 720)
         self.setMinimumSize(820, 520)
 
         self.btn_prev = QPushButton("‹")
@@ -59,7 +62,7 @@ class ScheduleDialog(QDialog):
         self.btn_next = QPushButton("›")
         self.btn_next.setFixedWidth(36)
         self.lbl_range = QLabel()
-        self.lbl_range.setStyleSheet("font-size:16px;font-weight:700;")
+        self.lbl_range.setObjectName("DateTitle")
         self.cb_view = QComboBox()
         self.cb_view.addItem("日视图", "day")
         self.cb_view.addItem("周视图", "week")
@@ -85,16 +88,10 @@ class ScheduleDialog(QDialog):
 
         self.event_list = QListWidget()
         self.event_list.setSpacing(4)
-        self.event_list.setStyleSheet(
-            "QListWidget{border:0;background:transparent;}"
-            "QListWidget::item{padding:10px 12px;border:1px solid #E5E7EB;"
-            "border-radius:10px;margin:3px 0;background:#FFFFFF;}"
-            "QListWidget::item:selected{background:#EFF6FF;color:#111827;"
-            "border:1px solid #93C5FD;}"
-        )
+        self.event_list.setObjectName("ScheduleEventList")
         self.lbl_empty = QLabel("这段时间还没有日程。点击「新建日程」添加第一条安排。")
         self.lbl_empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.lbl_empty.setStyleSheet("color:#8A94A3;padding:24px;")
+        self.lbl_empty.setObjectName("EmptyState")
 
         right = QWidget()
         right_layout = QVBoxLayout(right)
@@ -123,6 +120,8 @@ class ScheduleDialog(QDialog):
         actions.addWidget(self.btn_close)
 
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(22, 20, 22, 18)
+        layout.setSpacing(14)
         layout.addLayout(toolbar)
         layout.addWidget(splitter, 1)
         layout.addLayout(actions)

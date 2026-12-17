@@ -70,6 +70,7 @@ from ..item_remind import evaluate_item_reminders
 from ..schedule_remind import evaluate_schedule_reminders
 from ..items_store import count_open
 from ..paths import LOG
+from .ambient_menu import AmbientMenu
 from ..playground import claim_growth
 from ..remind import (
     clock_in_poll_start,
@@ -89,9 +90,10 @@ from .activity_dialog import ActivityDialog
 from .chat_dialog import ChatDialog
 from .detail_popup import TrayDetailPopup
 from .diagnostics_dialog import DiagnosticsDialog
-from .items_dialog import ItemsDialog
-from .schedule_dialog import ScheduleDialog
+from .work_center_dialog import WorkCenterDialog
 from .reminder_toast import ReminderToast
+from .motion import install_motion_system
+from .theme import apply_app_theme
 from .settings_dialog import SettingsDialog
 from .setup_wizard import FirstRunWizard
 from .stats_dialog import StatsDialog
@@ -254,6 +256,9 @@ def build_tray_app() -> QApplication:
 
     install_device_verify_invoker()
     app.setApplicationName("AttendanceHelper")
+    # 所有窗口使用同一套控件皮肤与动效，不再由各页面各自定义基础样式。
+    apply_app_theme(app)
+    install_motion_system(app)
 
     # SQLite / 成就预置 / 使用时长
     init_db()
@@ -276,8 +281,7 @@ def build_tray_app() -> QApplication:
     act_secondary.setEnabled(False)
     act_secondary.setVisible(False)
     act_chat = QAction("AI 对话…", menu)
-    act_items = QAction("今日事项…", menu)
-    act_schedule = QAction("日程中心…", menu)
+    act_work_center = QAction("工作中心…", menu)
     act_usage = QAction("今日使用：统计中…", menu)
     act_usage.setEnabled(False)
     act_usage_open = QAction("今日使用详情…", menu)
@@ -340,8 +344,7 @@ def build_tray_app() -> QApplication:
     menu.addAction(act_secondary)
     menu.addSeparator()
     menu.addAction(act_chat)
-    menu.addAction(act_schedule)
-    menu.addAction(act_items)
+    menu.addAction(act_work_center)
     menu.addAction(act_usage)
     menu.addAction(act_usage_open)
     menu.addAction(act_usage_pause)
@@ -353,6 +356,8 @@ def build_tray_app() -> QApplication:
     menu.addAction(act_month)
     menu.addSeparator()
     menu.addMenu(menu_display)
+    # 直播动作常用，直接从托盘右键操作。
+    menu.addMenu(AmbientMenu(menu, lambda message: tray.showMessage("看板直播", message)))
     menu.addAction(act_diag)
     menu.addAction(act_settings)
     menu.addAction(act_startup)
@@ -484,7 +489,7 @@ def build_tray_app() -> QApplication:
         tip = build_fun_tooltip(summary)
         fun_line = fun_situation_line(summary)
         tray.setToolTip(
-            f"{tip}\n未完成事项 {open_n}"
+            f"{tip}\n未完成待办 {open_n}"
             + (f"\n{fun_line}" if fun_line and fun_line not in tip else "")
             + "\n（左键详情 · 双击开门）"
         )
@@ -647,14 +652,9 @@ def build_tray_app() -> QApplication:
         dlg = ChatDialog()
         dlg.exec()
 
-    def open_items() -> None:
-        """打开事项列表。"""
-        dlg = ItemsDialog()
-        dlg.exec()
-
-    def open_schedule() -> None:
-        """打开个人日程中心。"""
-        dlg = ScheduleDialog()
+    def open_work_center() -> None:
+        """打开统一的个人工作中心（日程 + 待办）。"""
+        dlg = WorkCenterDialog()
         dlg.exec()
 
     def open_usage() -> None:
@@ -664,8 +664,7 @@ def build_tray_app() -> QApplication:
         sync_usage_actions()
 
     act_chat.triggered.connect(open_chat)
-    act_schedule.triggered.connect(open_schedule)
-    act_items.triggered.connect(open_items)
+    act_work_center.triggered.connect(open_work_center)
     act_usage_open.triggered.connect(open_usage)
 
     # 全局热键：挂到 app 防 GC；hwnd=NULL 走线程消息队列

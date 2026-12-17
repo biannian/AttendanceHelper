@@ -18,6 +18,7 @@ from PySide6.QtWidgets import QPushButton, QWidget
 
 from ..config import S
 from ..relaxation import knock_woodfish, merit_snapshot, play_woodfish_sound
+from .motion import Motion
 
 
 class WoodfishButton(QPushButton):
@@ -48,7 +49,7 @@ class WoodfishButton(QPushButton):
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.setAccessibleName("敲木鱼")
         self._animation = QVariantAnimation(self)
-        self._animation.setDuration(180)
+        self._animation.setDuration(Motion.WOODFISH)
         self._animation.setStartValue(1.0)
         self._animation.setEndValue(0.0)
         self._animation.setEasingCurve(QEasingCurve.Type.OutCubic)
@@ -143,9 +144,10 @@ class MeritFloat(QWidget):
         self.setFixedSize(82, 22)
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         self._animation = QVariantAnimation(self)
-        self._animation.setDuration(650)
+        self._animation.setDuration(Motion.MERIT_FLOAT)
         self._animation.setStartValue(0.0)
         self._animation.setEndValue(1.0)
+        self._animation.setEasingCurve(QEasingCurve.Type.OutCubic)
         self._animation.valueChanged.connect(self._animate)
         self._animation.finished.connect(self.hide)
         self.hide()

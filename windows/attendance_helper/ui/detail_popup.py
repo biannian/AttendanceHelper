@@ -13,7 +13,7 @@ from __future__ import annotations
 import ctypes
 import sys
 import time
-from datetime import date
+from datetime import date, datetime, time as dt_time, timedelta
 from typing import Optional
 
 from PySide6.QtCore import QEvent, QObject, QPoint, QRect, QRectF, Qt, QTimer
@@ -43,7 +43,8 @@ from ..display_strategy import (
     orange_near_threshold,
     show_countdown_ui,
 )
-from ..items_store import STATUS_OPEN, list_items
+from .. import schedule_service
+from ..items_store import STATUS_OPEN, complete_item, list_items
 from ..relaxation import estimate_relaxation_pay
 from ..tray_pet import (
     MOOD_COOL,
@@ -56,25 +57,28 @@ from ..tray_pet import (
 from ..util import format_countdown, format_duration, format_hm
 from .companion_card import CARD_HEIGHT, CompanionCard
 from .woodfish import MeritFloat, WoodfishButton
+from .motion import Motion, animate_window_in, animate_window_out
+from .theme import COLORS
 
 
-# 配色（深色卡片）
-C_BG = QColor("#0F141B")
-C_BG2 = QColor("#152033")
-C_BORDER = QColor("#2A3A4D")
-C_TEXT = QColor("#F9FAFB")
-C_MUTED = QColor("#9CA3AF")
-C_WEAK = QColor("#6B7280")
-C_GREEN = QColor("#4FD1A5")
-C_ORANGE = QColor("#F59E0B")
-C_DONE = QColor("#22C55E")
-C_RED = QColor("#EF4444")
-C_GRAY = QColor("#9CA3AF")
-C_TRACK = QColor("#1F2937")
-C_TODO_DOT = QColor("#60A5FA")
+# 自绘托盘卡片直接引用全局设计令牌，避免出现第二套暗色调色板。
+C_BG = QColor(COLORS["canvas"])
+C_BG2 = QColor(COLORS["surface_alt"])
+C_BORDER = QColor(COLORS["border"])
+C_TEXT = QColor(COLORS["text_strong"])
+C_MUTED = QColor(COLORS["muted"])
+C_WEAK = QColor(COLORS["subtle"])
+C_GREEN = QColor(COLORS["success"])
+C_ORANGE = QColor(COLORS["warning"])
+C_DONE = QColor(COLORS["success"])
+C_RED = QColor(COLORS["danger"])
+C_GRAY = QColor(COLORS["muted"])
+C_TRACK = QColor(COLORS["surface_hover"])
+C_TODO_DOT = QColor(COLORS["info"])
+C_SCHEDULE_DOT = QColor(COLORS["schedule"])
 
-# 详情卡只预览两条待办，完整列表保留在右键“今日事项”。
-_TODO_PREVIEW_MAX = 2
+# 左键详情卡统一预览今日工作：下一场日程 + 待办。
+_WORK_PREVIEW_MAX = 3
 # 主内容区高度：远离下班更紧凑，倒计时与时刻同一行
 _DETAIL_MAIN_FAR_H = 88
 _DETAIL_MAIN_H = 100
@@ -84,27 +88,31 @@ _DETAIL_FOOTER_FULL_H = 34
 _DETAIL_FOOTER_MIN_H = 8
 _TODO_PAD_TOP = 8
 _TODO_TITLE_H = 16
-_TODO_ROW_H = 15
+_TODO_ROW_H = 22
 _TODO_PAD_BOTTOM = 6
+# 待办行左侧勾选框，点整行即可完成。
+_TODO_CHECK = 13.0
 _DETAIL_WIDTH = 340
 # 金额是一行可选的小字，不挤占原有倒计时和进度条。
 _SALARY_ROW_H = 20
 
 
-def _todo_block_height(todo_count: int) -> int:
+def _todo_block_height(todo_count: int, *, with_title: bool = True) -> int:
     """
     待办预览区实际占用高度（含上下内边距）。
 
     @param todo_count 待办条数；零条时不占空间
+    @param with_title 有待办时才画「待办」标题；只有日程时不占标题行
     @return 像素高度
     @author Kai
-    @date 2026/08/06 11:21
+    @date 2026/12/16 16:48
     """
     if todo_count <= 0:
         return 0
     lines = int(todo_count)
+    title_h = _TODO_TITLE_H if with_title else 0
     return int(
-        _TODO_PAD_TOP + _TODO_TITLE_H + _TODO_ROW_H * lines + _TODO_PAD_BOTTOM
+        _TODO_PAD_TOP + title_h + _TODO_ROW_H * lines + _TODO_PAD_BOTTOM
     )
 
 
@@ -113,6 +121,7 @@ def _detail_card_height(
     *,
     main_h: int,
     footer_h: int,
+    with_title: bool = True,
 ) -> int:
     """
     按主内容 / 待办 / 底栏计算详情卡高度。
@@ -120,11 +129,34 @@ def _detail_card_height(
     @param todo_count 展示中的待办行数，允许为零
     @param main_h 主内容区高度
     @param footer_h 底栏高度
+    @param with_title 预览区是否包含「待办」标题
     @return 窗口高度
     @author Kai
-    @date 2026/08/06 11:21
+    @date 2026/12/16 16:48
     """
-    return int(10 + main_h + _todo_block_height(todo_count) + footer_h)
+    return int(
+        10
+        + main_h
+        + _todo_block_height(todo_count, with_title=with_title)
+        + footer_h
+    )
+
+
+def _clock_hint(raw: Optional[str]) -> str:
+    """
+    从截止或提醒时间里取出时分，没有时间则留空。
+
+    @param raw 事项上的时间文本
+    @return HH:MM，无法识别时返回空串
+    @author Kai
+    @date 2026/12/16 16:48
+    """
+    text = str(raw or "").replace("T", " ").strip()
+    if len(text) >= 16 and text[10] == " ":
+        clock = text[11:16]
+        if len(clock) == 5 and clock[2] == ":":
+            return clock
+    return ""
 
 LAYOUT_ALERT = "alert"
 LAYOUT_FAR = "far"
@@ -235,11 +267,16 @@ class TrayDetailPopup(QWidget):
         self._footer_left = ""
         self._footer_right = ""
         self._accent = C_GREEN
-        # 待办预览：标题列表 + 未完成总数
-        self._todo_titles: list[str] = []
-        self._todo_total = 0
+        # 预览行：(来源, 事项 id, 标题, 时间)。事项 id 为 0 表示日程，不能点完成。
+        self._work_preview: list[tuple[str, int, str, str]] = []
+        self._work_total = 0
+        self._work_event_total = 0
+        self._work_task_total = 0
+        # 待办行的点击区域，绘制时刷新。
+        self._task_hit_rows: list[tuple[int, QRectF]] = []
 
         self._hover_inside = False
+        self._dismissing = False
         self._hide_timer = QTimer(self)
         self._hide_timer.setSingleShot(True)
         self._hide_timer.setInterval(450)
@@ -260,7 +297,7 @@ class TrayDetailPopup(QWidget):
         # 金额只在可见期间从共享累计器取真实统计，不外推未记录秒数。
         self._salary_label = QLabel(self)
         self._salary_label.setTextFormat(Qt.TextFormat.PlainText)
-        self._salary_label.setStyleSheet("color: #74C9AE; font-size: 11px; background: transparent;")
+        self._salary_label.setObjectName("SalaryLabel")
         self._salary_timer = QTimer(self)
         self._salary_timer.setInterval(1000)
         self._salary_timer.timeout.connect(self._refresh_salary)
@@ -329,36 +366,90 @@ class TrayDetailPopup(QWidget):
         if self.isVisible() and self._show_pet:
             self.update()
 
-    def _refresh_todos(self) -> None:
+    def _refresh_work_preview(self) -> None:
         """
-        拉取未完成事项，供详情卡预览（最多 2 条）。
+        拉取当前仍有意义的日程和未完成待办，供左键详情卡预览。
+
+        待办只显示标题和时间，不在前面加「待办」或「日程」。
+        优先显示正在进行或即将开始的一场日程，再补充待办。
 
         @author Kai
-        @date 2026/08/06 10:46
+        @date 2026/12/16 16:48
         """
+        now = datetime.now()
+        day_end = datetime.combine(now.date() + timedelta(days=1), dt_time.min)
         try:
-            items = list_items(status=STATUS_OPEN)
+            events = schedule_service.list_events(
+                start_at=now.strftime("%Y-%m-%d %H:%M:%S"),
+                end_at=day_end.strftime("%Y-%m-%d %H:%M:%S"),
+                status="scheduled",
+            )
+            tasks = list_items(status=STATUS_OPEN)
+            tasks.sort(
+                key=lambda item: (
+                    0, str(item.due_at or item.remind_at)
+                ) if (item.due_at or item.remind_at) else (1, str(item.created_at))
+            )
         except Exception:
-            self._todo_titles = []
-            self._todo_total = 0
+            self._work_preview = []
+            self._work_total = 0
+            self._work_event_total = 0
+            self._work_task_total = 0
+            self._task_hit_rows = []
             self._sync_card_size()
             return
-        self._todo_total = len(items)
-        titles: list[str] = []
-        for it in items[:_TODO_PREVIEW_MAX]:
-            title = (it.title or "").strip() or "未命名事项"
-            titles.append(title)
-        self._todo_titles = titles
+
+        self._work_event_total = len(events)
+        self._work_task_total = len(tasks)
+        self._work_total = len(events) + len(tasks)
+        preview: list[tuple[str, int, str, str]] = []
+
+        if events:
+            event_limit = 1 if tasks else _WORK_PREVIEW_MAX
+            for event in events[:event_limit]:
+                start = datetime.fromisoformat(event["start_at"])
+                end = datetime.fromisoformat(event["end_at"])
+                if event.get("all_day"):
+                    when = "全天"
+                elif start <= now < end:
+                    when = "进行中"
+                else:
+                    when = start.strftime("%H:%M")
+                title = (str(event.get("title") or "").strip() or "未命名")
+                preview.append(("event", 0, title, when))
+
+        for item in tasks:
+            title = (item.title or "").strip() or "未命名"
+            when = _clock_hint(item.due_at or item.remind_at)
+            preview.append(("task", int(item.id), title, when))
+            if len(preview) >= _WORK_PREVIEW_MAX:
+                break
+
+        self._work_preview = preview[:_WORK_PREVIEW_MAX]
         self._sync_card_size()
+
+    def _complete_work_task(self, item_id: int) -> None:
+        """
+        在详情卡里把一条待办标成完成，并立刻刷新预览。
+
+        @param item_id 待办主键
+        @author Kai
+        @date 2026/12/16 16:48
+        """
+        if item_id <= 0:
+            return
+        complete_item(item_id=item_id)
+        self._refresh_work_preview()
+        self.update()
 
     def _sync_card_size(self) -> None:
         """
-        按布局与待办条数同步卡片高度，压掉临近模式白天大片留白。
+        按布局与今日工作预览条数同步卡片高度，压掉临近模式白天大片留白。
 
         @author Kai
         @date 2026/10/15 14:02
         """
-        rows = len(self._todo_titles)
+        rows = len(self._work_preview)
         if self._layout == LAYOUT_NEAR and not is_quiet_mode():
             main_h = _DETAIL_MAIN_NEAR_H if self._show_bar else _DETAIL_MAIN_H
         elif self._layout == LAYOUT_FAR:
@@ -387,7 +478,12 @@ class TrayDetailPopup(QWidget):
         play_h = CARD_HEIGHT if S.fun_enable and S.fun_card_mode != "off" else 0
         self._play_panel.setVisible(bool(play_h))
         self._play_panel.setGeometry(14, 10 + main_h + salary_h, _DETAIL_WIDTH - 28, play_h)
-        h = _detail_card_height(rows, main_h=main_h, footer_h=footer_h) + play_h + salary_h
+        h = _detail_card_height(
+            rows,
+            main_h=main_h,
+            footer_h=footer_h,
+            with_title=self._work_task_total > 0,
+        ) + play_h + salary_h
         if self.width() != _DETAIL_WIDTH or self.height() != h:
             self.setFixedSize(_DETAIL_WIDTH, h)
 
@@ -409,7 +505,7 @@ class TrayDetailPopup(QWidget):
         self._footer_left = ""
         self._footer_right = ""
         self._accent = C_GRAY
-        self._refresh_todos()
+        self._refresh_work_preview()
         self.update()
 
     def update_summary(
@@ -432,7 +528,7 @@ class TrayDetailPopup(QWidget):
         self._paused = paused
         self._summary = summary
         self._rebuild_view(summary)
-        self._refresh_todos()
+        self._refresh_work_preview()
         self.update()
 
     def _apply_fun_meta(self, summary: AttendanceSummary) -> None:
@@ -718,10 +814,12 @@ class TrayDetailPopup(QWidget):
         @date 2026/08/31 17:45
         """
         self._hide_timer.stop()
+        self._dismissing = False
         self.move(pos)
         self._ignore_outside_until = time.time() + 0.35
         self.show()
         self.raise_()
+        animate_window_in(self, offset=QPoint(0, 7))
         self._install_outside_watch()
 
     def show_at_tray(self, icon_geo: QRect) -> None:
@@ -733,7 +831,7 @@ class TrayDetailPopup(QWidget):
         @date 2026/08/31 17:45
         """
         # 打开时再刷一次待办，避免事项窗口改完后详情仍旧。
-        self._refresh_todos()
+        self._refresh_work_preview()
         self._refresh_playground()
         self._present_at(self._pos_for_tray_icon(icon_geo))
 
@@ -784,8 +882,15 @@ class TrayDetailPopup(QWidget):
         self._outside_poll.stop()
 
     def dismiss(self) -> None:
-        """立刻隐藏详情。"""
+        """平滑淡出详情卡；鼠标重新进入时可取消退出动画。"""
         self._hide_timer.stop()
+        if not self.isVisible() or self._dismissing:
+            return
+        self._dismissing = True
+        animate_window_out(self, self._finish_dismiss, duration=Motion.TOAST_OUT)
+
+    def _finish_dismiss(self) -> None:
+        self._dismissing = False
         self.hide()
 
     def _should_ignore_outside(self) -> bool:
@@ -817,8 +922,18 @@ class TrayDetailPopup(QWidget):
         self._hide_timer.start()
 
     def cancel_hide(self) -> None:
-        """取消隐藏。"""
+        """取消延迟隐藏，并在鼠标重新进入时中止淡出动画。"""
         self._hide_timer.stop()
+        if self._dismissing:
+            animation = getattr(self, "_attendance_motion_group", None)
+            if animation is not None:
+                try:
+                    animation.stop()
+                except RuntimeError:
+                    pass
+            self._attendance_motion_group = None
+            self._dismissing = False
+            self.setWindowOpacity(1.0)
 
     def _try_hide(self) -> None:
         if not self._hover_inside:
@@ -916,14 +1031,19 @@ class TrayDetailPopup(QWidget):
         compact = self._layout == LAYOUT_FAR
         pet_size = 72.0 if compact else 84.0
         pad = 14.0
-        todo_line_count = len(self._todo_titles)
-        todo_block_h = float(_todo_block_height(todo_line_count))
+        todo_line_count = len(self._work_preview)
+        todo_block_h = float(
+            _todo_block_height(
+                todo_line_count,
+                with_title=self._work_task_total > 0,
+            )
+        )
         footer_h = float(
             _DETAIL_FOOTER_FULL_H
             if (self._footer_left or self._footer_right)
             else _DETAIL_FOOTER_MIN_H
         )
-        # 自下而上：底栏 → 待办 → 主内容
+        # 自下而上：底栏 → 今日工作预览 → 主内容
         footer_top = float(self.height()) - footer_h
         todo_top = footer_top - todo_block_h
         play_h = CARD_HEIGHT if S.fun_enable and S.fun_card_mode != "off" else 0
@@ -1030,8 +1150,8 @@ class TrayDetailPopup(QWidget):
                 self._pct_text,
             )
 
-        # 没有待办时整段收起，不用“暂无事项”占据卡片空间。
-        self._paint_todos(painter, pad, todo_top)
+        # 没有日程和待办时整段收起，不用空状态占据卡片空间。
+        self._paint_work_preview(painter, pad, todo_top)
 
         # 底栏仅绘制考勤事实，避免移除更新时间后留下空分隔栏。
         if not (self._footer_left or self._footer_right):
@@ -1071,45 +1191,103 @@ class TrayDetailPopup(QWidget):
                 elided_r,
             )
 
-    def _paint_todos(self, painter: QPainter, pad: float, top: float) -> None:
+    def mousePressEvent(self, event) -> None:  # noqa: N802
         """
-        仅在存在待办时绘制紧凑的两条预览。
+        点击待办行即标记完成，日程行不响应。
+
+        @param event 鼠标按下事件
+        @author Kai
+        @date 2026/12/16 16:48
+        """
+        if event.button() == Qt.MouseButton.LeftButton:
+            pos = event.position()
+            for item_id, rect in self._task_hit_rows:
+                if rect.contains(pos):
+                    self._complete_work_task(item_id)
+                    event.accept()
+                    return
+        super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event) -> None:  # noqa: N802
+        """
+        悬停在待办行上时换成手型，提示可以点掉。
+
+        @param event 鼠标移动事件
+        @author Kai
+        @date 2026/12/16 16:48
+        """
+        pos = event.position()
+        hovering = any(rect.contains(pos) for _, rect in self._task_hit_rows)
+        self.setCursor(
+            Qt.CursorShape.PointingHandCursor
+            if hovering
+            else Qt.CursorShape.ArrowCursor
+        )
+        super().mouseMoveEvent(event)
+
+    def _paint_work_preview(self, painter: QPainter, pad: float, top: float) -> None:
+        """
+        在考勤详情卡底部绘制待办，有日程时只附带时间和标题。
 
         @param painter 卡片画笔
         @param pad 水平边距
-        @param top 待办区顶部坐标
+        @param top 工作预览区顶部坐标
         @author Kai
-        @date 2026/10/15 15:25
+        @date 2026/12/16 16:48
         """
-        if not self._todo_titles:
+        self._task_hit_rows = []
+        if not self._work_preview:
             return
         painter.setPen(QPen(C_BORDER))
         painter.drawLine(int(pad), int(top), int(self.width() - pad), int(top))
         y = top + _TODO_PAD_TOP
-        painter.setPen(C_MUTED)
-        painter.setFont(QFont("Microsoft YaHei UI", 9, QFont.Weight.DemiBold))
-        painter.drawText(
-            QRectF(pad, y, self.width() - pad * 2, _TODO_TITLE_H),
-            int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
-            f"待办 · {self._todo_total}",
-        )
-        y += _TODO_TITLE_H
+        if self._work_task_total > 0:
+            painter.setPen(C_MUTED)
+            painter.setFont(QFont("Microsoft YaHei UI", 8, QFont.Weight.DemiBold))
+            heading = "待办" if self._work_task_total == 1 else f"待办 {self._work_task_total}"
+            painter.drawText(
+                QRectF(pad, y, self.width() - pad * 2, _TODO_TITLE_H),
+                int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
+                heading,
+            )
+            y += _TODO_TITLE_H
         painter.setFont(QFont("Microsoft YaHei UI", 9))
-        for index, title in enumerate(self._todo_titles):
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(C_TODO_DOT)
-            painter.drawEllipse(QRectF(pad + 2, y + 5, 6, 6))
-            painter.setBrush(Qt.BrushStyle.NoBrush)
+        for kind, item_id, title, when in self._work_preview:
+            row = QRectF(pad, y, self.width() - pad * 2, _TODO_ROW_H)
+            if kind == "task":
+                self._task_hit_rows.append((item_id, QRectF(row)))
+                box = QRectF(
+                    pad,
+                    y + (_TODO_ROW_H - _TODO_CHECK) / 2,
+                    _TODO_CHECK,
+                    _TODO_CHECK,
+                )
+                painter.setPen(QPen(C_TODO_DOT, 1.4))
+                painter.setBrush(Qt.BrushStyle.NoBrush)
+                painter.drawRoundedRect(box, 3, 3)
+                text_left = pad + _TODO_CHECK + 8
+            else:
+                text_left = pad
+            hint_w = 52.0 if when else 0.0
+            text_w = max(40.0, self.width() - text_left - pad - hint_w)
             painter.setPen(C_TEXT)
-            if index == len(self._todo_titles) - 1 and self._todo_total > len(self._todo_titles):
-                title = f"{title} · +{self._todo_total - len(self._todo_titles)}"
             text = painter.fontMetrics().elidedText(
-                title, Qt.TextElideMode.ElideRight, int(self.width() - pad * 2 - 14),
+                title,
+                Qt.TextElideMode.ElideRight,
+                int(text_w),
             )
             painter.drawText(
-                QRectF(pad + 14, y, self.width() - pad * 2 - 14, _TODO_ROW_H),
-                int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), text,
+                QRectF(text_left, y, text_w, _TODO_ROW_H),
+                int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
+                text,
             )
+            if when:
+                painter.setPen(C_MUTED)
+                painter.drawText(
+                    QRectF(self.width() - pad - hint_w, y, hint_w, _TODO_ROW_H),
+                    int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter),
+                    when,
+                )
             y += _TODO_ROW_H
 
     def _paint_badge(self, painter: QPainter, rect: QRectF) -> None:

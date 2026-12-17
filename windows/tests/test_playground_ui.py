@@ -25,7 +25,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QPushButton, QTabWidget, QComboBox
 
-from attendance_helper import activity_tracker, config, db, playground as game
+from attendance_helper import activity_tracker, config, db, playground as game, schedule_service
 from attendance_helper.activity_store import add_usage_batch
 from attendance_helper.attendance import AttendanceSummary
 from attendance_helper.config import S
@@ -35,6 +35,7 @@ from attendance_helper.ui.activity_dialog import ActivityDialog
 from attendance_helper.ui.companion_card import CompanionCard
 from attendance_helper.ui.detail_popup import TrayDetailPopup
 from attendance_helper.ui.settings_dialog import SettingsDialog
+from attendance_helper.ui.work_center_dialog import WorkCenterDialog
 from attendance_helper.relaxation import merit_snapshot
 
 
@@ -148,7 +149,7 @@ class PuzzleCardUiTest(unittest.TestCase):
 
     def test_popup_is_compact_and_has_only_one_action(self) -> None:
         """
-        考勤、两条待办和海龟汤保持在一张小卡片里。
+        考勤、日程和待办预览与海龟汤保持在一张小卡片里。
 
         @author Kai
         @date 2026/10/15 15:53
@@ -170,11 +171,66 @@ class PuzzleCardUiTest(unittest.TestCase):
         self._capture(popup, "puzzle-card")
         for title in ("点午饭", "带上充电器", "取快递"):
             create_item(title)
+        schedule_start = datetime.combine(now.date(), datetime.min.time())
+        schedule_service.create_event(
+            "产品规划会议",
+            start_at=schedule_start.strftime("%Y-%m-%d %H:%M:%S"),
+            end_at=(schedule_start + timedelta(days=1)).strftime("%Y-%m-%d %H:%M:%S"),
+            event_type="meeting",
+            all_day=True,
+        )
         popup.update_summary(summary)
-        self.assertEqual(len(popup._todo_titles), 2)
+        self.assertEqual(popup._work_event_total, 1)
+        self.assertEqual(popup._work_task_total, 3)
+        self.assertEqual(len(popup._work_preview), 3)
+        self.assertEqual(popup._work_preview[0][0], "event")
+        self.assertEqual([row[0] for row in popup._work_preview[1:]], ["task", "task"])
         with patch.object(S, "fun_card_mode", "off"):
             popup.update_summary(summary)
             self.assertFalse(popup._play_panel.isVisible())
+        task_row = next(row for row in popup._work_preview if row[0] == "task")
+        self.assertNotIn("日程", task_row[2])
+        self.assertNotIn("待办", task_row[2])
+
+    def test_popup_completes_todo_from_preview(self) -> None:
+        """左键详情卡里的待办不带日程前缀，点击后直接完成。"""
+        popup = TrayDetailPopup()
+        self.addCleanup(popup.close)
+        item = create_item("1分钟提醒")
+        popup._refresh_work_preview()
+        self.assertEqual(popup._work_preview[0][0], "task")
+        self.assertEqual(popup._work_preview[0][2], "1分钟提醒")
+        self.assertNotIn("日程", popup._work_preview[0][2])
+        popup._complete_work_task(item.id)
+        self.assertEqual(popup._work_task_total, 0)
+        self.assertEqual(popup._work_preview, [])
+
+    def test_work_center_combines_schedule_and_tasks_in_one_window(self) -> None:
+        """工作中心同屏展示日程和待办，并在同一窗口内切换筛选。"""
+        now = datetime.now()
+        schedule_start = datetime.combine(now.date(), datetime.min.time())
+        schedule_service.create_event(
+            "跨部门评审",
+            start_at=schedule_start.strftime("%Y-%m-%d %H:%M:%S"),
+            end_at=(schedule_start + timedelta(days=1)).strftime("%Y-%m-%d %H:%M:%S"),
+            event_type="meeting",
+            all_day=True,
+        )
+        create_item("整理接口文档")
+
+        dialog = WorkCenterDialog()
+        self.addCleanup(dialog.close)
+        self.assertEqual(dialog.windowTitle(), "工作中心 · AttendanceHelper")
+        self.assertEqual(dialog.content_layout.count(), 2)
+        self.assertEqual(dialog.metric_events._value_label.text(), "1")
+        self.assertEqual(dialog.metric_tasks._value_label.text(), "1")
+
+        dialog.filter_buttons["events"].click()
+        self.assertEqual(dialog.content_layout.count(), 1)
+        dialog.filter_buttons["tasks"].click()
+        self.assertEqual(dialog.content_layout.count(), 1)
+        dialog.filter_buttons["all"].click()
+        self.assertEqual(dialog.content_layout.count(), 2)
 
     def test_settings_retire_adventure_and_save_puzzle(self) -> None:
         """

@@ -12,8 +12,8 @@ from __future__ import annotations
 
 from typing import Callable, Optional
 
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QPainter, QPixmap
+from PySide6.QtCore import QCoreApplication, QPointF, Qt
+from PySide6.QtGui import QPainter, QPixmap, QWheelEvent
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -68,6 +68,8 @@ from ..display_strategy import (
     normalize_far_display,
 )
 from ..paths import CONFIG_PATH, ENV_PATH
+from .ambient_menu import send_ambient_command
+from .theme import apply_dialog_theme
 
 
 # 远离下班时显示
@@ -77,6 +79,41 @@ _FAR_OPTIONS: list[tuple[str, str]] = [
     (FAR_CLOCK_IN, "显示上班时间"),
     (FAR_FULL, "显示完整信息"),
 ]
+
+
+class SettingsComboBox(QComboBox):
+    """设置页的下拉框，避免滚动页面时误改选项。
+
+    @author Kai
+    @date 2026/12/17 15:34
+    @description 关闭时将滚轮交给外层滚动区域。
+    """
+
+    def wheelEvent(self, event: QWheelEvent) -> None:
+        """展开时保留下拉滚动，关闭时滚动设置页。
+
+        @param event 用户的滚轮事件
+        @author Kai
+        @date 2026/12/17 15:34
+        """
+        if self.view().isVisible():
+            super().wheelEvent(event)
+            return
+        # Qt 不保证把忽略的滚轮交给 QScrollArea 的 viewport，直接转交给最近的设置页。
+        ancestor = self.parentWidget()
+        while ancestor is not None and not isinstance(ancestor, QScrollArea):
+            ancestor = ancestor.parentWidget()
+        if ancestor is None:
+            event.ignore()
+            return
+        viewport = ancestor.viewport()
+        position = QPointF(viewport.mapFromGlobal(event.globalPosition().toPoint()))
+        forwarded = QWheelEvent(
+            position, event.globalPosition(), event.pixelDelta(), event.angleDelta(), event.buttons(),
+            event.modifiers(), event.phase(), event.inverted(), event.source(), event.pointingDevice(),
+        )
+        QCoreApplication.sendEvent(viewport, forwarded)
+        event.accept()
 
 
 class SettingsDialog(QDialog):
@@ -102,29 +139,31 @@ class SettingsDialog(QDialog):
         @date 2026/10/15 16:16
         """
         super().__init__(parent)
+        self.setObjectName("SettingsDialog")
+        apply_dialog_theme(self)
         self._on_saved = on_saved
         self.setWindowTitle("考勤助手 · 设置")
-        self.setMinimumWidth(520)
+        self.setMinimumSize(720, 560)
+        self.resize(860, 700)
         self.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint, True)
 
         tip = QLabel(
             f"凭据写入 {ENV_PATH.name}；业务写入 {CONFIG_PATH.name}。"
             "保存后立即生效。"
         )
+        tip.setObjectName("HintLabel")
         tip.setWordWrap(True)
-        tip.setStyleSheet("color: #666; margin-bottom: 6px;")
 
         tabs = QTabWidget()
-        tabs.addTab(self._build_credentials_tab(), "凭据 (.env)")
-        tabs.addTab(self._build_business_tab(), "业务 (config)")
-        tabs.addTab(self._build_ai_tab(), "AI")
-        # 趣味选项按需滚动，不把整个设置窗口撑出屏幕。
-        fun_scroll = QScrollArea()
-        fun_scroll.setWidgetResizable(True)
-        fun_scroll.setFrameShape(QFrame.Shape.NoFrame)
-        fun_scroll.setWidget(self._build_fun_tab())
-        tabs.addTab(fun_scroll, "趣味")
-        tabs.addTab(self._build_api_tab(), "接口 (config)")
+        tabs.setObjectName("SettingsTabs")
+        tabs.addTab(self._scroll_tab(self._build_credentials_tab()), "凭据 (.env)")
+        tabs.addTab(self._scroll_tab(self._build_ambient_tab()), "看板画面")
+        tabs.addTab(self._scroll_tab(self._build_business_tab()), "业务 (config)")
+        tabs.addTab(self._scroll_tab(self._build_ai_tab()), "AI")
+        tabs.addTab(self._scroll_tab(self._build_fun_tab()), "趣味")
+        tabs.addTab(self._scroll_tab(self._build_api_tab()), "接口 (config)")
+        # 设置页内容多，整页淡入会卡住滚动区域，切页直接切换。
+        # @author Kai @date 2026/12/16 17:55
 
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Save
@@ -134,11 +173,22 @@ class SettingsDialog(QDialog):
         buttons.rejected.connect(self.reject)
 
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(22, 20, 22, 18)
+        layout.setSpacing(14)
         layout.addWidget(tip)
         layout.addWidget(tabs)
         layout.addWidget(buttons)
 
         self._load_values()
+
+    @staticmethod
+    def _scroll_tab(page: QWidget) -> QScrollArea:
+        """所有设置分页统一使用无边框滚动容器，避免小屏内容被截断。"""
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setWidget(page)
+        return scroll
 
     def _line(self, password: bool = False) -> QLineEdit:
         """创建行编辑框。"""
@@ -152,6 +202,9 @@ class SettingsDialog(QDialog):
         """凭据分页。"""
         w = QWidget()
         form = QFormLayout(w)
+        form.setContentsMargins(18, 18, 18, 18)
+        form.setHorizontalSpacing(18)
+        form.setVerticalSpacing(12)
         # 看板独立访问凭据，保存至业务配置供看板服务读取。
         # OLED 保护开关由看板读取，切换为无固定文字的动态场景。
         self.ck_hub_oled = QCheckBox("开启看板防烧屏模式")
@@ -193,14 +246,175 @@ class SettingsDialog(QDialog):
             "也可以继续手填 Token。开门 Device ID 默认 L40858918，一般不用改。"
         )
         hint.setWordWrap(True)
-        hint.setStyleSheet("color:#888;")
+        hint.setObjectName("HintLabel")
         form.addRow(hint)
         return w
+
+    def _build_ambient_tab(self) -> QWidget:
+        """
+        看板空闲画面单独一页：何时播、播多久、播哪些。
+
+        @author Kai
+        @date 2026/12/16 18:18
+        """
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(18, 18, 18, 18)
+        layout.setSpacing(12)
+        self._ambient_dirty = False
+        self._ambient_suspend_dirty = False
+
+        # 保存状态放在页面顶部，避免和播放按钮混在一起。
+        # @author Kai @date 2026/12/17 10:14
+        save_bar = QHBoxLayout()
+        self.lbl_ambient_save = QLabel("已保存。改完列表或时间后，要点「保存修改」。")
+        self.lbl_ambient_save.setWordWrap(True)
+        self.btn_save_ambient = QPushButton("保存修改")
+        self.btn_save_ambient.clicked.connect(self._save_ambient_only)
+        save_bar.addWidget(self.lbl_ambient_save, 1)
+        save_bar.addWidget(self.btn_save_ambient)
+        layout.addLayout(save_bar)
+
+        # 任务页持续播放小窗，符合工作时段和空闲条件后才放大。
+        self.ck_hub_ambient = QCheckBox("启用看板视频")
+        self.ck_hub_ambient.setToolTip("任务页显示小窗，工作时段内达到空闲时间后自动放大。")
+        self.sp_hub_ambient_idle = QSpinBox()
+        self.sp_hub_ambient_idle.setRange(0, 180)
+        self.sp_hub_ambient_idle.setSuffix(" 分钟")
+        self.sp_hub_ambient_idle.setToolTip("连续没有待查看的任务这么久后放大视频。0 表示马上放大。")
+        self.sp_hub_ambient_rotate = QSpinBox()
+        self.sp_hub_ambient_rotate.setRange(1, 60)
+        self.sp_hub_ambient_rotate.setSuffix(" 分钟")
+        self.sp_hub_ambient_rotate.setToolTip("每个画面播放多久后自动换下一个。")
+        self.ck_hub_ambient.toggled.connect(self._mark_ambient_dirty)
+        self.sp_hub_ambient_idle.valueChanged.connect(self._mark_ambient_dirty)
+        self.sp_hub_ambient_rotate.valueChanged.connect(self._mark_ambient_dirty)
+
+        timing = QFormLayout()
+        timing.setHorizontalSpacing(18)
+        timing.setVerticalSpacing(10)
+        timing.addRow(self.ck_hub_ambient)
+        timing.addRow("空闲后放大", self.sp_hub_ambient_idle)
+        timing.addRow("每个画面播放", self.sp_hub_ambient_rotate)
+        layout.addLayout(timing)
+
+        # 设置页专注维护列表，日常播放从托盘右键进入。
+        self.lbl_ambient_command = QLabel("播放、切换和停止请用托盘右键「看板直播」。")
+        self.lbl_ambient_command.setWordWrap(True)
+        self.lbl_ambient_command.setObjectName("HintLabel")
+        layout.addWidget(self.lbl_ambient_command)
+
+        hint = QLabel(
+            "每一行是一个画面。改名称、平台、链接或时间后，顶部会变成「未保存」。"
+            "也可以在聊天里让 AI 搜索公开直播，它会自己写入这份列表。"
+            "YouTube 填视频编号或链接。删光所有行再保存，会回到默认画面。"
+        )
+        hint.setWordWrap(True)
+        hint.setObjectName("HintLabel")
+        layout.addWidget(hint)
+
+        self._ambient_rows: list[QWidget] = []
+        self._ambient_list = QVBoxLayout()
+        self._ambient_list.setSpacing(8)
+        layout.addLayout(self._ambient_list)
+
+        actions = QHBoxLayout()
+        add_button = QPushButton("添加画面")
+        add_button.clicked.connect(lambda: self._add_ambient_row())
+        self.btn_check_ambient = QPushButton("检查这些画面")
+        self.btn_check_ambient.clicked.connect(self._check_ambient_sources)
+        actions.addWidget(add_button)
+        actions.addWidget(self.btn_check_ambient)
+        actions.addStretch(1)
+        layout.addLayout(actions)
+        layout.addStretch(1)
+        return page
+
+    def _add_ambient_row(self, source: Optional[dict] = None) -> None:
+        """加一行画面：名称、平台、房间号或地址、检查结果。"""
+        row = QWidget()
+        line = QHBoxLayout(row)
+        line.setContentsMargins(0, 0, 0, 0)
+        line.setSpacing(8)
+        title = QLineEdit()
+        title.setPlaceholderText("名称，例如泸沽湖星空")
+        kind = SettingsComboBox()
+        for value, label in (
+            ("youtube", "YouTube"),
+            ("bilibili", "哔哩哔哩"),
+            ("douyin", "抖音"),
+            ("huya", "虎牙"),
+            ("douyu", "斗鱼"),
+            ("image", "图片"),
+            ("page", "网页"),
+        ):
+            kind.addItem(label, value)
+        target = QLineEdit()
+        target.setPlaceholderText("房间号、直播链接或 https 地址")
+        status = QLabel("未检查")
+        status.setMinimumWidth(120)
+        play_this = QPushButton("试播")
+        play_this.clicked.connect(lambda _checked=False, current=row: self._preview_ambient_source(current))
+        remove = QPushButton("删除")
+        remove.clicked.connect(lambda _checked=False, current=row: self._remove_ambient_row(current))
+        line.addWidget(title, 2)
+        line.addWidget(kind)
+        line.addWidget(target, 3)
+        line.addWidget(status)
+        line.addWidget(play_this)
+        line.addWidget(remove)
+        row.title_edit = title  # type: ignore[attr-defined]
+        row.kind_box = kind  # type: ignore[attr-defined]
+        row.target_edit = target  # type: ignore[attr-defined]
+        row.status_label = status  # type: ignore[attr-defined]
+        title.textChanged.connect(self._mark_ambient_dirty)
+        kind.currentIndexChanged.connect(self._mark_ambient_dirty)
+        target.textChanged.connect(self._mark_ambient_dirty)
+        if source:
+            title.setText(str(source.get("title") or ""))
+            kind_value = str(source.get("type") or "bilibili")
+            index = kind.findData(kind_value)
+            if index >= 0:
+                kind.setCurrentIndex(index)
+            # 优先回填用户保存的网址，旧配置只有 ID 时仍可直接编辑。
+            channel = source.get("channel_id")
+            address = source.get("url") or source.get("room_id") or source.get("video_id")
+            target.setText(str(address or (f"https://www.youtube.com/channel/{channel}" if channel else "")))
+        self._ambient_rows.append(row)
+        self._ambient_list.addWidget(row)
+
+    def _remove_ambient_row(self, row: QWidget) -> None:
+        """删掉一行画面。"""
+        if row in self._ambient_rows:
+            self._ambient_rows.remove(row)
+        self._ambient_list.removeWidget(row)
+        row.deleteLater()
+        self._mark_ambient_dirty()
+
+    def _fill_ambient_rows(self, sources: list) -> None:
+        """用一组画面重画列表。"""
+        self._ambient_suspend_dirty = True
+        try:
+            while self._ambient_rows:
+                self._remove_ambient_row(self._ambient_rows[0])
+            for source in sources:
+                self._add_ambient_row(source)
+        finally:
+            self._ambient_suspend_dirty = False
+
+    def _restore_ambient_rows(self) -> None:
+        """恢复已经核对过的默认画面。"""
+        defaults, _, _, _ = self._ambient_module()
+        self._fill_ambient_rows(defaults)
+        self._mark_ambient_dirty()
 
     def _build_business_tab(self) -> QWidget:
         """业务分页。"""
         w = QWidget()
         form = QFormLayout(w)
+        form.setContentsMargins(18, 18, 18, 18)
+        form.setHorizontalSpacing(18)
+        form.setVerticalSpacing(12)
         self.ed_company = self._line()
         self.sp_target = QDoubleSpinBox()
         self.sp_target.setRange(1.0, 16.0)
@@ -260,15 +474,15 @@ class SettingsDialog(QDialog):
         form.addRow("加班提醒阈值", self.sp_overtime)
 
         # ---- 显示策略：三档模式决定倒计时何时露出，远离样式可单独微调 ----
-        self.cb_display_mode = QComboBox()
+        self.cb_display_mode = SettingsComboBox()
         for mode in DISPLAY_MODES:
             self.cb_display_mode.addItem(MODE_LABELS[mode], mode)
-        self.cb_far = QComboBox()
+        self.cb_far = SettingsComboBox()
         for value, label in _FAR_OPTIONS:
             self.cb_far.addItem(label, value)
         self.lbl_mode_hint = QLabel("")
         self.lbl_mode_hint.setWordWrap(True)
-        self.lbl_mode_hint.setStyleSheet("color:#666;")
+        self.lbl_mode_hint.setObjectName("HintLabel")
         self.cb_display_mode.currentIndexChanged.connect(self._on_display_mode_changed)
 
         form.addRow(QLabel("—— 显示策略 ——"))
@@ -286,7 +500,7 @@ class SettingsDialog(QDialog):
             "显示模式也可在托盘右键切换；临近阈值同时控制倒计时露出与橙色标示。"
         )
         hint.setWordWrap(True)
-        hint.setStyleSheet("color:#888;")
+        hint.setObjectName("HintLabel")
         form.addRow(hint)
         return w
 
@@ -300,6 +514,9 @@ class SettingsDialog(QDialog):
         """
         w = QWidget()
         form = QFormLayout(w)
+        form.setContentsMargins(18, 18, 18, 18)
+        form.setHorizontalSpacing(18)
+        form.setVerticalSpacing(12)
         self.ed_ai_token = self._line(password=True)
         self.ed_ai_base = self._line()
         self.ed_ai_model = self._line()
@@ -343,7 +560,7 @@ class SettingsDialog(QDialog):
             "搜网与读文件默认关闭，启用后才出现在工具列表。"
         )
         hint.setWordWrap(True)
-        hint.setStyleSheet("color:#888;")
+        hint.setObjectName("HintLabel")
         form.addRow(hint)
         return w
 
@@ -357,9 +574,12 @@ class SettingsDialog(QDialog):
         """
         w = QWidget()
         form = QFormLayout(w)
+        form.setContentsMargins(18, 18, 18, 18)
+        form.setHorizontalSpacing(18)
+        form.setVerticalSpacing(12)
         self.ck_fun = QCheckBox("启用趣味功能")
         self.ck_pet = QCheckBox("启用托盘宠物")
-        self.cb_pet = QComboBox()
+        self.cb_pet = SettingsComboBox()
         for pid, label in PET_LABELS.items():
             self.cb_pet.addItem(label, pid)
         self.lbl_pet_preview = QLabel()
@@ -371,11 +591,11 @@ class SettingsDialog(QDialog):
         pet_row.addWidget(self.lbl_pet_preview)
         pet_wrap = QWidget()
         pet_wrap.setLayout(pet_row)
-        self.cb_persona = QComboBox()
+        self.cb_persona = SettingsComboBox()
         for pid, label in PERSONA_LABELS.items():
             self.cb_persona.addItem(label, pid)
         # 左键只展示一种轻互动，玩法及请求偏好集中在此配置。
-        self.cb_fun_card = QComboBox()
+        self.cb_fun_card = SettingsComboBox()
         self.cb_fun_card.addItem("海龟汤 · 随时来一题", "puzzle")
         self.cb_fun_card.addItem("只看考勤", "off")
         self.ck_fun_usage = QCheckBox("宠物随今日使用时长自然成长")
@@ -452,7 +672,7 @@ class SettingsDialog(QDialog):
             "外卖提醒仅工作日触发，每天一次。"
         )
         hint.setWordWrap(True)
-        hint.setStyleSheet("color:#888;")
+        hint.setObjectName("HintLabel")
         form.addRow(hint)
         self._refresh_pet_preview()
         self.cb_fun_card.currentIndexChanged.connect(self._sync_fun_options)
@@ -543,6 +763,120 @@ class SettingsDialog(QDialog):
         else:
             QMessageBox.warning(self, "AI 连接失败", msg)
 
+    def _ambient_module(self):
+        """读取看板里的画面目录。源码运行时补上项目根目录。"""
+        import sys
+        from pathlib import Path
+
+        project = Path(__file__).resolve().parents[3]
+        if str(project) not in sys.path:
+            sys.path.insert(0, str(project))
+        from desk_hub.ambient_sources import (
+            DEFAULT_AMBIENT_SOURCES,
+            check_source,
+            parse_sources,
+            sources_to_text,
+        )
+        return DEFAULT_AMBIENT_SOURCES, check_source, parse_sources, sources_to_text
+
+    def _mark_ambient_dirty(self, *_args) -> None:
+        """列表或播放时间有改动时，在页面顶部标明还没写入。"""
+        if getattr(self, "_ambient_suspend_dirty", False):
+            return
+        self._ambient_dirty = True
+        if hasattr(self, "lbl_ambient_save"):
+            self.lbl_ambient_save.setText("未保存。点「保存修改」后，大屏才会换成现在这份列表。")
+
+    def _mark_ambient_saved(self, text: str) -> None:
+        """写入成功后把顶部状态改回已保存。"""
+        self._ambient_dirty = False
+        if hasattr(self, "lbl_ambient_save"):
+            self.lbl_ambient_save.setText(text)
+
+    def _save_ambient_only(self) -> None:
+        """只保存这一页的画面列表，不要求先去别的分页检查凭据。"""
+        sources, errors = self._collect_ambient_sources()
+        if errors:
+            QMessageBox.warning(self, "画面配置无效", "\n".join(errors))
+            return
+        save_config_dict({
+            "desk_hub_ambient_enabled": self.ck_hub_ambient.isChecked(),
+
+            "desk_hub_ambient_idle_minutes": int(self.sp_hub_ambient_idle.value()),
+            "desk_hub_ambient_rotate_minutes": int(self.sp_hub_ambient_rotate.value()),
+            "desk_hub_ambient_sources": sources,
+        }, operation="save_ambient_sources")
+        self._mark_ambient_saved("已保存。大屏下次刷新会用这份列表。")
+
+    def _preview_ambient_source(self, row: QWidget) -> None:
+        """在看板试播当前行，保留列表和设置页的草稿状态。
+
+        @param row 用户点选的画面行
+        @author Kai
+        @date 2026/12/17 15:34
+        """
+        title = row.title_edit.text().strip()
+        kind = str(row.kind_box.currentData() or "")
+        target = row.target_edit.text().strip()
+        _, _, parse_sources, _ = self._ambient_module()
+        parsed, errors = parse_sources(f"{title} | {kind} | {target}")
+        if errors or not parsed:
+            QMessageBox.warning(self, "画面配置无效", "\n".join(errors or ["这一行还不能播放"]))
+            return
+        try:
+            send_ambient_command("source", parsed[0])
+        except (OSError, ValueError) as error:
+            QMessageBox.warning(self, "试播失败", str(error))
+            return
+        self.lbl_ambient_command.setText(f"已通知大屏试播「{parsed[0]['title']}」。")
+
+    def _load_ambient_rows(self, hub_config: dict) -> None:
+        """打开设置时列出已保存的画面；没有保存过就用已核对的默认画面。"""
+        defaults, _, _, _ = self._ambient_module()
+        saved = hub_config.get("desk_hub_ambient_sources")
+        self._fill_ambient_rows(saved if isinstance(saved, list) and saved else defaults)
+
+    def _collect_ambient_sources(self) -> tuple[list, list[str]]:
+        """把每一行收成画面列表。全空表示保存后恢复默认。"""
+        _, _, parse_sources, _ = self._ambient_module()
+        sources: list = []
+        errors: list[str] = []
+        for index, row in enumerate(self._ambient_rows, start=1):
+            title = row.title_edit.text().strip()
+            target = row.target_edit.text().strip()
+            if not title and not target:
+                continue
+            kind = str(row.kind_box.currentData() or "")
+            if not title:
+                title = "YouTube" if kind == "youtube" or "youtu" in target.lower() else "画面"
+            parsed, row_errors = parse_sources(f"{title} | {kind} | {target}")
+            if row_errors:
+                errors.extend(f"第 {index} 行：{message}" for message in row_errors)
+                continue
+            sources.extend(parsed)
+        return sources, errors
+
+    def _check_ambient_sources(self) -> None:
+        """检查每一行现在能不能打开，结果写在该行右侧。"""
+        _, check_source, _, _ = self._ambient_module()
+        sources, errors = self._collect_ambient_sources()
+        if errors:
+            QMessageBox.warning(self, "画面配置无效", "\n".join(errors))
+            return
+        filled = [
+            row for row in self._ambient_rows
+            if row.title_edit.text().strip() or row.target_edit.text().strip()
+        ]
+        if not filled:
+            self._restore_ambient_rows()
+            filled = list(self._ambient_rows)
+            sources, errors = self._collect_ambient_sources()
+        for row, source in zip(filled, sources):
+            result = check_source(source)
+            row.status_label.setText(result)
+        if not sources:
+            QMessageBox.information(self, "画面检查", "没有可检查的画面。")
+
     def _on_display_mode_changed(self) -> None:
         """
         切换显示模式时同步远离样式预设，并刷新说明文案。
@@ -563,6 +897,9 @@ class SettingsDialog(QDialog):
         """接口分页。"""
         w = QWidget()
         form = QFormLayout(w)
+        form.setContentsMargins(18, 18, 18, 18)
+        form.setHorizontalSpacing(18)
+        form.setVerticalSpacing(12)
         self.ed_att_api = self._line()
         self.ed_att_id = self._line()
         self.ed_att_app = self._line()
@@ -586,7 +923,15 @@ class SettingsDialog(QDialog):
         env = read_env_map()
         # 回填看板独立令牌，避免覆盖考勤和 AI 凭据。
         hub_config = load_config_dict()
+
         self.ck_hub_oled.setChecked(bool(hub_config.get("desk_hub_oled", False)))
+        self._ambient_suspend_dirty = True
+        self.ck_hub_ambient.setChecked(bool(hub_config.get("desk_hub_ambient_enabled", True)))
+        self.sp_hub_ambient_idle.setValue(int(hub_config.get("desk_hub_ambient_idle_minutes", 5) or 0))
+        self.sp_hub_ambient_rotate.setValue(int(hub_config.get("desk_hub_ambient_rotate_minutes", 8) or 8))
+        self._load_ambient_rows(hub_config)
+        self._ambient_suspend_dirty = False
+        self._mark_ambient_saved("已保存。改完列表或时间后，要点「保存修改」。")
         self.ed_hub_token.setText(str(hub_config.get("desk_hub_token", "")))
         providers = hub_config.get("desk_hub_providers", ["codex", "cursor"])
         if not isinstance(providers, list):
@@ -751,6 +1096,10 @@ class SettingsDialog(QDialog):
 
         display_mode = str(self.cb_display_mode.currentData() or MODE_NEAR)
         far_display = str(self.cb_far.currentData())
+        ambient_sources, ambient_errors = self._collect_ambient_sources()
+        if ambient_errors:
+            QMessageBox.warning(self, "画面配置无效", "\n".join(ambient_errors))
+            return
 
         whitelist = [
             line.strip()
@@ -772,6 +1121,11 @@ class SettingsDialog(QDialog):
             {
                 # 看板服务从助手数据目录读取此字段，无需重启。
                 "desk_hub_oled": self.ck_hub_oled.isChecked(),
+                "desk_hub_ambient_enabled": self.ck_hub_ambient.isChecked(),
+                "desk_hub_ambient_idle_minutes": int(self.sp_hub_ambient_idle.value()),
+                "desk_hub_ambient_rotate_minutes": int(self.sp_hub_ambient_rotate.value()),
+                "desk_hub_ambient_sources": ambient_sources,
+
                 "desk_hub_token": self.ed_hub_token.text().strip(),
                 "desk_hub_providers": [name for name, box in (("codex", self.ck_hub_codex), ("cursor", self.ck_hub_cursor)) if box.isChecked()],
                 "company_name": self.ed_company.text().strip() or "iGroup China",

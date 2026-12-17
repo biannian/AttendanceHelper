@@ -35,6 +35,7 @@ from ..config import (
     save_env_map,
 )
 from ..startup import enable_startup
+from .theme import apply_dialog_theme
 
 
 class FirstRunWizard(QDialog):
@@ -48,20 +49,23 @@ class FirstRunWizard(QDialog):
 
     def __init__(self, parent: Optional[QWidget] = None) -> None:
         super().__init__(parent)
+        self.setObjectName("FirstRunWizard")
+        apply_dialog_theme(self)
         self.setWindowTitle("考勤助手 · 一键设置")
-        self.setMinimumWidth(460)
+        self.setMinimumSize(500, 440)
+        self.resize(560, 500)
         self.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint, True)
 
         title = QLabel("欢迎使用考勤助手")
-        title.setStyleSheet("font-size: 16px; font-weight: 600;")
+        title.setObjectName("PageTitle")
         tip = QLabel(
             "填写海康登录账号和密码后，Token 会自动获取并在失效时换票。\n"
             "也可以只填已有 Token。\n"
             "开门 Device ID 默认 L40858918，一般不用改。\n"
             "填完点「完成」——勾选开机自启后，下次开机自动跑。"
         )
+        tip.setObjectName("HintLabel")
         tip.setWordWrap(True)
-        tip.setStyleSheet("color:#555; margin-bottom: 8px;")
 
         self.ed_username = QLineEdit()
         self.ed_username.setClearButtonEnabled(True)
@@ -78,6 +82,9 @@ class FirstRunWizard(QDialog):
         self.ed_door.setPlaceholderText(DEFAULT_DOOR_SERIAL)
 
         form = QFormLayout()
+        form.setContentsMargins(0, 8, 0, 8)
+        form.setHorizontalSpacing(16)
+        form.setVerticalSpacing(12)
         form.addRow("登录账号", self.ed_username)
         form.addRow("登录密码", self.ed_password)
         form.addRow("登录 Token", self.ed_token)
@@ -95,6 +102,8 @@ class FirstRunWizard(QDialog):
         buttons.rejected.connect(self.reject)
 
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(24, 22, 24, 20)
+        layout.setSpacing(14)
         layout.addWidget(title)
         layout.addWidget(tip)
         layout.addLayout(form)
