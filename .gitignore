@@ -28,3 +28,5 @@ helper.db-shm
 helper.db-wal
 desk_hub/
 ios/
+# 主仓库源码已迁到根目录，本机保留的旧 Windows 检出独立管理。
+/windows/
