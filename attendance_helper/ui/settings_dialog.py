@@ -351,12 +351,18 @@ class SettingsDialog(QDialog):
             kind.addItem(label, value)
         target = QLineEdit()
         target.setPlaceholderText("房间号、直播链接或 https 地址")
+        # 停用只影响看板轮播，保留该行供后续恢复或试播。
+        # @author Kai @date 2026/12/23 11:37
+        enabled = QCheckBox("启用")
+        enabled.setChecked(source is None or source.get("enabled") is not False)
+        enabled.toggled.connect(self._mark_ambient_dirty)
         status = QLabel("未检查")
         status.setMinimumWidth(120)
         play_this = QPushButton("试播")
         play_this.clicked.connect(lambda _checked=False, current=row: self._preview_ambient_source(current))
         remove = QPushButton("删除")
         remove.clicked.connect(lambda _checked=False, current=row: self._remove_ambient_row(current))
+        line.addWidget(enabled)
         line.addWidget(title, 2)
         line.addWidget(kind)
         line.addWidget(target, 3)
@@ -365,6 +371,7 @@ class SettingsDialog(QDialog):
         line.addWidget(remove)
         row.title_edit = title  # type: ignore[attr-defined]
         row.kind_box = kind  # type: ignore[attr-defined]
+        row.enabled_box = enabled  # type: ignore[attr-defined]
         row.target_edit = target  # type: ignore[attr-defined]
         row.status_label = status  # type: ignore[attr-defined]
         title.textChanged.connect(self._mark_ambient_dirty)
@@ -853,7 +860,8 @@ class SettingsDialog(QDialog):
             if row_errors:
                 errors.extend(f"第 {index} 行：{message}" for message in row_errors)
                 continue
-            sources.extend(parsed)
+            # 显式保存停用状态，旧配置未指定时视为启用。
+            sources.extend({**source, "enabled": row.enabled_box.isChecked()} for source in parsed)
         return sources, errors
 
     def _check_ambient_sources(self) -> None:
