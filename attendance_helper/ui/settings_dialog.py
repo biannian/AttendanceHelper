@@ -842,8 +842,11 @@ class SettingsDialog(QDialog):
         from pathlib import Path
 
         project = Path(__file__).resolve().parents[3]
-        if str(project) not in sys.path:
-            sys.path.insert(0, str(project))
+        project_root = Path(__file__).resolve().parents[2]
+        # 正式部署时 desk_hub 与 AttendanceHelper 是兄弟目录；CI/源码组合仓库时也允许放在项目根目录下。
+        for candidate in (project_root, project):
+            if str(candidate) not in sys.path:
+                sys.path.insert(0, str(candidate))
         from desk_hub.ambient_sources import (
             DEFAULT_AMBIENT_SOURCES,
             check_source,
