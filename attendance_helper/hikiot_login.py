@@ -123,7 +123,9 @@ def validate_credentials(username: str, password: str) -> str:
             S.attendance_password = password
             token = _password_login()
             team_no = select_current_team(token)
-            return f"账号密码正确，已成功进入团队（{team_no}）"
+            _store_token(token)
+            LOG.info("账号凭据验证成功，已进入团队 %s", team_no)
+            return token
         finally:
             S.attendance_username = previous_username
             S.attendance_password = previous_password
