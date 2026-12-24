@@ -107,6 +107,27 @@ def has_login_account() -> bool:
     return bool((S.attendance_username or "").strip() and (S.attendance_password or "").strip())
 
 
+
+
+def validate_credentials(username: str, password: str) -> str:
+    """主动验证输入的账号密码，并确认账号能够进入团队；不覆盖现有 Token。"""
+    username = (username or "").strip()
+    password = (password or "").strip()
+    if not username or not password:
+        raise RuntimeError("请填写登录账号和密码")
+    with _LOGIN_LOCK:
+        previous_username = S.attendance_username
+        previous_password = S.attendance_password
+        try:
+            S.attendance_username = username
+            S.attendance_password = password
+            token = _password_login()
+            team_no = select_current_team(token)
+            return f"账号密码正确，已成功进入团队（{team_no}）"
+        finally:
+            S.attendance_username = previous_username
+            S.attendance_password = previous_password
+
 def encrypt_login_password(plain_text: str) -> str:
     """
     把登录密码加密成网页登录接口要的密文。
