@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from typing import Callable, Optional
 
-from PySide6.QtCore import QCoreApplication, QPointF, Qt
+from PySide6.QtCore import QCoreApplication, QPointF, Qt, QObject, QRunnable, QThreadPool, Signal
 from PySide6.QtGui import QPainter, QPixmap, QWheelEvent
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -36,6 +36,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..ai_client import test_connection
+from ..hikiot_login import validate_credentials
 from .. import playground
 from ..config import (
     DEFAULT_DOOR_DEVICE_ID,
@@ -70,6 +71,25 @@ from ..display_strategy import (
 from ..paths import CONFIG_PATH, ENV_PATH
 from .ambient_menu import send_ambient_command
 from .theme import apply_dialog_theme
+
+
+class _BackgroundTaskSignals(QObject):
+    finished = Signal(object, object)
+
+
+class _BackgroundTask(QRunnable):
+    """在 Qt 线程池执行网络操作，结果通过信号回到界面线程。"""
+
+    def __init__(self, callback: Callable[[], object]) -> None:
+        super().__init__()
+        self.callback = callback
+        self.signals = _BackgroundTaskSignals()
+
+    def run(self) -> None:
+        try:
+            self.signals.finished.emit(self.callback(), None)
+        except Exception as error:  # noqa: BLE001
+            self.signals.finished.emit(None, error)
 
 
 # 远离下班时显示
@@ -239,6 +259,16 @@ class SettingsDialog(QDialog):
         self.ed_door_serial_cred = self._line()
         form.addRow("登录账号", self.ed_username)
         form.addRow("登录密码", self.ed_password)
+        verify_row = QWidget()
+        verify_layout = QHBoxLayout(verify_row)
+        verify_layout.setContentsMargins(0, 0, 0, 0)
+        self.btn_verify_login = QPushButton("验证账号密码")
+        self.lbl_login_verify = QLabel("尚未验证")
+        self.lbl_login_verify.setObjectName("HintLabel")
+        self.btn_verify_login.clicked.connect(self._verify_login_credentials)
+        verify_layout.addWidget(self.btn_verify_login)
+        verify_layout.addWidget(self.lbl_login_verify, 1)
+        form.addRow("登录验证", verify_row)
         form.addRow("ATTENDANCE_TOKEN", self.ed_token)
         form.addRow("开门 Device ID", self.ed_door_serial_cred)
         hint = QLabel(
@@ -249,6 +279,39 @@ class SettingsDialog(QDialog):
         hint.setObjectName("HintLabel")
         form.addRow(hint)
         return w
+
+    def _verify_login_credentials(self) -> None:
+        """后台验证账号密码；新设备滑块/短信弹窗仍由 UI 线程承接。"""
+        username = self.ed_username.text().strip()
+        password = self.ed_password.text().strip()
+        if not username or not password:
+            QMessageBox.warning(self, "无法验证", "请先填写登录账号和密码。")
+            return
+        if getattr(self, "_credential_check_running", False):
+            return
+        self._credential_check_running = True
+        self.btn_verify_login.setEnabled(False)
+        self.lbl_login_verify.setText("正在验证账号、密码及团队权限…")
+        worker = _BackgroundTask(lambda: validate_credentials(username, password))
+        self._credential_check_worker = worker
+        worker.signals.finished.connect(
+            lambda result, error: self._finish_login_verification(username, password, result, error)
+        )
+        QThreadPool.globalInstance().start(worker)
+
+    def _finish_login_verification(self, username: str, password: str, result: object, error: object) -> None:
+        """在界面线程显示验证结果，并记录本次验证对应的凭据。"""
+        self._credential_check_running = False
+        self.btn_verify_login.setEnabled(True)
+        self._credential_check_worker = None
+        if error is not None:
+            self._verified_login_credentials = None
+            self.lbl_login_verify.setText(f"验证失败：{error}")
+            self.lbl_login_verify.setToolTip(str(error))
+            return
+        self._verified_login_credentials = (username, password)
+        self.lbl_login_verify.setText("验证通过")
+        self.lbl_login_verify.setToolTip(str(result or ""))
 
     def _build_ambient_tab(self) -> QWidget:
         """
@@ -865,7 +928,7 @@ class SettingsDialog(QDialog):
         return sources, errors
 
     def _check_ambient_sources(self) -> None:
-        """检查每一行现在能不能打开，结果写在该行右侧。"""
+        """后台检查资源；未开播或不可访问的资源自动停用并保存。"""
         _, check_source, _, _ = self._ambient_module()
         sources, errors = self._collect_ambient_sources()
         if errors:
@@ -879,11 +942,47 @@ class SettingsDialog(QDialog):
             self._restore_ambient_rows()
             filled = list(self._ambient_rows)
             sources, errors = self._collect_ambient_sources()
-        for row, source in zip(filled, sources):
-            result = check_source(source)
-            row.status_label.setText(result)
         if not sources:
             QMessageBox.information(self, "画面检查", "没有可检查的画面。")
+            return
+        self.btn_check_ambient.setEnabled(False)
+        self.btn_check_ambient.setText("正在检查…")
+        for row in filled:
+            row.status_label.setText("检查中…")
+        worker = _BackgroundTask(lambda: [check_source(source, timeout=8) for source in sources])
+        self._ambient_check_worker = worker
+        worker.signals.finished.connect(
+            lambda results, error: self._finish_ambient_check(filled, results, error)
+        )
+        QThreadPool.globalInstance().start(worker)
+
+    def _finish_ambient_check(self, rows: list[QWidget], results: object, error: object) -> None:
+        """回到界面线程更新状态；失败资源直接关闭并保存。"""
+        self.btn_check_ambient.setEnabled(True)
+        self.btn_check_ambient.setText("检查这些画面")
+        self._ambient_check_worker = None
+        if error is not None:
+            for row in rows:
+                row.status_label.setText(f"检查失败：{error}")
+            return
+        values = list(results or [])
+        disabled = 0
+        for row, result in zip(rows, values):
+            status = str(result)
+            playable = status in ("正在直播", "可以打开")
+            if not playable and row.enabled_box.isChecked():
+                row.enabled_box.setChecked(False)
+                disabled += 1
+                row.status_label.setText(f"已自动关闭 · {status}")
+            else:
+                row.status_label.setText(status)
+        if disabled:
+            sources, errors = self._collect_ambient_sources()
+            if not errors:
+                save_config_dict({"desk_hub_ambient_sources": sources}, operation="auto_disable_unavailable_ambient_sources")
+                self._mark_ambient_saved(f"已自动关闭 {disabled} 个未开播或不可用资源。恢复后可重新检查启用。")
+        else:
+            self.lbl_ambient_save.setText("检查完成：当前资源均可用。")
 
     def _on_display_mode_changed(self) -> None:
         """
@@ -1080,6 +1179,12 @@ class SettingsDialog(QDialog):
         header_id = (
             self.ed_door_header_id.text().strip() or DEFAULT_DOOR_DEVICE_ID
         )
+        if username and password:
+            initial = getattr(self, "_initial_login_credentials", ("", ""))
+            verified = getattr(self, "_verified_login_credentials", None)
+            if (username, password) != initial and (username, password) != verified:
+                QMessageBox.warning(self, "请先验证账号", "账号或密码已修改。请先点击「验证账号密码」，确认登录成功后再保存。")
+                return
         if not token and not (username and password):
             QMessageBox.warning(
                 self,
