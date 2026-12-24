@@ -69,13 +69,18 @@ function boot() {{
     }},
     fail: function() {{}},
     getInstance: function() {{
+      var attempts = 0;
       var timer = setInterval(function() {{
         var body = document.getElementById("aliyunCaptcha-captcha-body");
-        if (!body) {{
+        if (body) {{
+          body.dispatchEvent(new Event("click"));
+          clearInterval(timer);
           return;
         }}
-        body.dispatchEvent(new Event("click"));
-        clearInterval(timer);
+        if (++attempts > 100) {{
+          clearInterval(timer);
+          document.body.insertAdjacentText("beforeend", " 验证码初始化超时，请刷新页面重试。");
+        }}
       }}, 200);
     }}
   }});
