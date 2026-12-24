@@ -202,6 +202,11 @@ class _CaptchaDialog(QDialog):
         self._timer.setInterval(200)
         self._timer.timeout.connect(self._poll)
         self._timer.start()
+        self._timeout = QTimer(self)
+        self._timeout.setSingleShot(True)
+        self._timeout.setInterval(180000)
+        self._timeout.timeout.connect(self._on_timeout)
+        self._timeout.start()
 
     def _poll(self) -> None:
         """浏览器把滑块参数送回来后关闭窗口。"""
@@ -209,14 +214,22 @@ class _CaptchaDialog(QDialog):
             return
         self.param = self._callback.param
         self._timer.stop()
+        self._timeout.stop()
         self._callback.stop()
         if self.param:
             self.accept()
         else:
             self.reject()
 
+    def _on_timeout(self) -> None:
+        """滑块长时间未完成时退出等待，避免登录流程无限挂起。"""
+        self.param = ""
+        self._callback.stop()
+        self.reject()
+
     def reject(self) -> None:  # noqa: D102
         self._timer.stop()
+        self._timeout.stop()
         self._callback.stop()
         super().reject()
 
@@ -299,7 +312,8 @@ def _on_ui_thread(action: Callable[[], str]) -> str:
             done.set()
 
     _invoker.requested.emit(wrapped)
-    done.wait()
+    if not done.wait(timeout=180):
+        raise TimeoutError("等待安全验证窗口超时，请重试")
     if "error" in box:
         raise box["error"]  # type: ignore[misc]
     return str(box.get("value") or "")
