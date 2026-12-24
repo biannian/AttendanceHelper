@@ -48,11 +48,16 @@ window.AliyunCaptchaConfig = {{region: "{_CAPTCHA_REGION}", prefix: "{_CAPTCHA_P
 <div id="captcha-element"></div>
 <button id="captcha-button" style="display:none"></button>
 <script>
+var bootAttempts = 0;
 function boot() {{
   if (!window.initAliyunCaptcha) {{
+    if (++bootAttempts > 150) {{
+      document.body.innerText = "验证码组件加载超时，请检查网络后刷新页面。";
+      return;
+    }}
     setTimeout(boot, 200);
     return;
-  }}
+  }}}
   initAliyunCaptcha({{
     SceneId: "{_CAPTCHA_SCENE}",
     mode: "embed",
@@ -202,7 +207,15 @@ class _CaptchaDialog(QDialog):
         layout.addWidget(buttons)
         self._callback = _CaptchaCallback()
         self._callback.start()
-        webbrowser.open(f"http://127.0.0.1:{self._callback.port}/captcha")
+        captcha_url = f"http://127.0.0.1:{self._callback.port}/captcha"
+        # 浏览器启动也可能等待系统默认浏览器进程，不能阻塞 Qt 主线程。
+        threading.Thread(
+            target=webbrowser.open,
+            args=(captcha_url,),
+            kwargs={"new": 2},
+            name="OpenCaptchaBrowser",
+            daemon=True,
+        ).start()
         self._timer = QTimer(self)
         self._timer.setInterval(200)
         self._timer.timeout.connect(self._poll)
