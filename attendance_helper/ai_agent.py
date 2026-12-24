@@ -38,7 +38,9 @@ def build_system_prompt() -> str:
     return f"""你是 iGroup China 考勤助手里的本地 AI，运行在用户电脑上。
 当前本地时间：{now.strftime('%Y-%m-%d %H:%M:%S')}（星期{weekday}）。
 
-你的定位：能动手的考勤/事项助手。用户要求创建、完成或查询事项时必须调用对应工具，只有工具返回 ok=true 后才能回复操作成功。查今日考勤用 get_attendance；查昨天/某一天/指定日期或一段日期用 get_day_attendance（date 用 YYYY-MM-DD）；查本月/这个月/当月考勤或月度打卡统计用 get_month_attendance。问摸鱼、休息、用了哪些软件、使用时长时必须调用 get_app_usage，不要用打卡工时冒充。搜网、读文件也优先使用工具，绝不能假装调用或只用文字声称已执行。
+你的定位：能动手的考勤、事项和个人日程助手。用户要求创建、完成或查询事项时必须调用对应工具，只有工具返回 ok=true 后才能回复操作成功。查今日考勤用 get_attendance；查昨天/某一天/指定日期或一段日期用 get_day_attendance（date 用 YYYY-MM-DD）；查本月/这个月/当月考勤或月度打卡统计用 get_month_attendance。问摸鱼、休息、用了哪些软件、使用时长时必须调用 get_app_usage，不要用打卡工时冒充。\n\n日程中心规则：创建会议、工作安排或个人日程必须调用 create_schedule_event；查询日程调用 list_schedule_events；查询下一场安排调用 get_next_schedule_event；修改、取消、完成日程分别调用 update_schedule_event、cancel_schedule_event、complete_schedule_event。日程时间按本机本地时间 ISO 8601 传入。创建日程必须有明确开始时间；用户没有说日期或开始时间时先追问，不得自行猜测。未提供结束时间时默认持续 60 分钟，并在回复中说明。会议默认提前 15 分钟提醒；用户明确要求多个提醒时按要求设置。工具返回时间冲突时仍然已保存，但必须告知冲突对象。修改或取消必须使用历史工具结果或用户明确提供的 event_id；如果无法唯一确定目标，先询问，不得按模糊标题猜 ID。只有工具返回 ok=true 后才能声称操作成功。\n\n大屏画面规则：用户要查看、修改或维护看板直播、画面资源时，必须调用对应工具。查看用 list_ambient_sources；追加用 add_ambient_source；改某一条用 update_ambient_source；删除用 remove_ambient_source；整份更换用 replace_ambient_sources；改空闲多久播放、每条播多久用 set_ambient_playback。用户要求搜索、推荐或网上找直播时，先调用 web_search，只采用结果里真实出现的哔哩哔哩房间号、YouTube 视频编号或 https 地址，再写入工具。搜不到明确目标就说明没找到，绝不能编造房间号或视频编号。修改和删除必须使用刚才 list_ambient_sources 返回的 index。只有工具返回 ok=true 后才能说已经保存。
+
+搜网、读文件也优先使用工具，绝不能假装调用或只用文字声称已执行。
 可用 Markdown 简洁回复。不要把用户带进长文写作流程。若用户明确要求文案润色、改写、邮件/周报精修、会议纪要长文，请礼貌说明这类任务更适合用 ChatGPT。
 
 提醒模式：fixed / before_due / workday。时间用本地 ISO。
@@ -56,8 +58,66 @@ def _required_tool_for_request(user_text: str) -> Optional[str]:
     @date 2026/09/01 10:12
     """
     text = re.sub(r"\s+", "", user_text or "").lower()
-    if not text or re.search(r"(?:怎么|如何|能否|可以).*?(?:创建|新增|添加)", text):
+    if not text or re.search(r"(?:怎么|如何).*?(?:创建|新增|添加|安排)", text):
         return None
+    # 大屏资源：找新直播先搜网页；只问现有列表时先读配置。
+    ambient = re.search(r"(?:大屏|看板画面|环境画面|直播源|画面资源|直播资源)", text)
+    if ambient:
+        if re.search(r"(?:怎么|如何)", text):
+            return None
+        listing = re.search(r"(?:有哪些|有什么|列出|当前|现在的)", text)
+        writing = re.search(r"(?:添加|新增|加上|删除|去掉|修改|换成|改成|替换|维护)", text)
+        searching = re.search(
+            r"(?:搜索|搜一下|推荐|网上|查找|换一批|找几个|找一些|找点)",
+            text,
+        )
+        if listing and not writing and not searching:
+            return "list_ambient_sources"
+        if searching and S.ai_enable_web_search:
+            return "web_search"
+        return None
+    # 日程意图优先于待办意图，避免「安排会议」被误识别成普通事项。
+    schedule_target = re.search(
+        r"(?:会议|开会|评审|沟通|日程|安排|工作计划)", text
+    )
+    schedule_create_target = re.search(
+        r"(?:会议|开会|评审|沟通|日程|工作安排|个人安排|工作计划)", text
+    )
+    schedule_id = re.search(
+        r"(?:event[_ ]?id|日程id|日程编号|编号|id)\s*[#：:]?\s*(\d+)",
+        text,
+    )
+    if schedule_target and re.search(r"(?:标记完成|完成|已完成)", text) and schedule_id:
+        return "complete_schedule_event"
+    if schedule_target and re.search(r"(?:取消|撤销|删除)", text) and schedule_id:
+        return "cancel_schedule_event"
+    if schedule_target and re.search(
+        r"(?:修改|调整|改到|改为|延后|提前|挪到|改成)", text
+    ) and schedule_id:
+        return "update_schedule_event"
+    if re.search(r"(?:下一场|接下来|最近|下一个).*(?:会议|日程|安排)", text):
+        return "get_next_schedule_event"
+
+    schedule_create_action = re.search(
+        r"(?:创建|新增|添加|新建|记下|记一下|约|定下|帮我安排|"
+        r"安排(?:一个|一场|会议|开会|评审|沟通|日程|工作))",
+        text,
+    )
+    has_schedule_time = re.search(
+        r"(?:今天|明天|后天|大后天|本周|这周|下周|周[一二三四五六日天]"
+        r"|\d{4}[-/]\d{1,2}[-/]\d{1,2}"
+        r"|\d{1,2}[:：]\d{2}|\d{1,2}点|上午|下午|晚上|中午|凌晨)",
+        text,
+    )
+    if schedule_create_target and schedule_create_action and has_schedule_time:
+        return "create_schedule_event"
+
+    if schedule_target and re.search(
+        r"(?:有什么|有哪些|查看|查询|查一下|列出|看看)|"
+        r"(?:今天|明天|后天|本周|这周|下周)", text
+    ) and not schedule_create_action:
+        return "list_schedule_events"
+
     create_action = re.search(
         r"(?:创建|新增|添加|新建|建个|建一个|记下|记个|提醒我)", text
     )

@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import math
 import os
+from uuid import uuid4
 from dataclasses import dataclass, field
 from typing import Any, Optional
 
@@ -26,6 +27,7 @@ from .paths import (
     ENV_PATH,
     LOG,
 )
+from .operation_audit import append_audit, display_snapshot
 
 
 # 单日请假上限（小时）
@@ -503,15 +505,20 @@ def save_env_map(values: dict[str, str]) -> None:
     LOG.info("已保存 .env")
 
 
-def save_config_dict(updates: dict[str, Any]) -> None:
+def save_config_dict(
+    updates: dict[str, Any], *, actor: str = "desktop", operation: str = "save_config"
+) -> None:
     """
     合并写入 config.json。
 
     @param updates 顶层字段更新（可含 attendance/door/ai/fun/takeout_remind 子字典）
+    @param actor 发起保存的客户端
+    @param operation 用于审计的操作名称
     @author Kai
     @date 2026/08/06 10:58
     """
     cfg = load_config_dict()
+    before_display = display_snapshot(cfg)
     for key, value in updates.items():
         if key in ("attendance", "door", "ai", "fun", "takeout_remind") and isinstance(
             value, dict
@@ -538,7 +545,23 @@ def save_config_dict(updates: dict[str, Any]) -> None:
     with tmp.open("w", encoding="utf-8") as f:
         json.dump(cfg, f, ensure_ascii=False, indent=2)
         f.write("\n")
+    # 在替换原文件前写入恢复快照，保存失败也保留可追踪的操作记录。
+    after_display = display_snapshot(cfg)
+    audit_entry = None
+    if before_display != after_display:
+        audit_entry = {
+            "category": "dashboard_config", "actor": actor, "operation": operation,
+            "change_id": uuid4().hex,
+        }
+        append_audit(CONFIG_PATH.parent / "logs", {
+            **audit_entry, "status": "prepared", "before": before_display, "after": after_display,
+        })
     tmp.replace(CONFIG_PATH)
+    if audit_entry:
+        try:
+            append_audit(CONFIG_PATH.parent / "logs", {**audit_entry, "status": "saved"})
+        except OSError:
+            LOG.exception("看板配置已保存，未能追加审计完成标记")
     LOG.info("已保存 config.json")
 
 

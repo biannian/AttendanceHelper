@@ -17,8 +17,8 @@ from typing import Iterator
 
 from .paths import DB_PATH, LOG
 
-# 当前 schema 版本（2：使用时长与归类规则）
-SCHEMA_VERSION = 2
+# 当前 schema 版本（3：个人日程中心）
+SCHEMA_VERSION = 3
 
 _LOCK = threading.RLock()
 _INITIALIZED = False
@@ -121,6 +121,47 @@ def _migrate(conn: sqlite3.Connection) -> None:
             category TEXT NOT NULL,
             updated_at TEXT NOT NULL
         );
+
+        -- 个人日程与提醒独立于 items，避免把日程语义混入待办表。
+        CREATE TABLE IF NOT EXISTS schedule_events (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            title TEXT NOT NULL,
+            event_type TEXT NOT NULL DEFAULT 'work',
+            start_at TEXT NOT NULL,
+            end_at TEXT NOT NULL,
+            all_day INTEGER NOT NULL DEFAULT 0,
+            location TEXT NOT NULL DEFAULT '',
+            meeting_url TEXT NOT NULL DEFAULT '',
+            description TEXT NOT NULL DEFAULT '',
+            status TEXT NOT NULL DEFAULT 'scheduled',
+            source TEXT NOT NULL DEFAULT 'manual',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS schedule_reminders (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            event_id INTEGER NOT NULL,
+            minutes_before INTEGER NOT NULL DEFAULT 15,
+            enabled INTEGER NOT NULL DEFAULT 1,
+            FOREIGN KEY (event_id) REFERENCES schedule_events(id) ON DELETE CASCADE,
+            UNIQUE (event_id, minutes_before)
+        );
+
+        CREATE TABLE IF NOT EXISTS schedule_reminder_log (
+            reminder_id INTEGER NOT NULL,
+            occurrence_start_at TEXT NOT NULL,
+            fired_at TEXT NOT NULL,
+            PRIMARY KEY (reminder_id, occurrence_start_at),
+            FOREIGN KEY (reminder_id) REFERENCES schedule_reminders(id) ON DELETE CASCADE
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_schedule_events_start
+            ON schedule_events(start_at, status);
+        CREATE INDEX IF NOT EXISTS idx_schedule_events_range
+            ON schedule_events(status, start_at, end_at);
+        CREATE INDEX IF NOT EXISTS idx_schedule_reminders_event
+            ON schedule_reminders(event_id, enabled);
         """
     )
     row = conn.execute(
@@ -132,11 +173,16 @@ def _migrate(conn: sqlite3.Connection) -> None:
             (str(SCHEMA_VERSION),),
         )
     else:
-        # 预留后续 ALTER；当前仅写回最新版本号
-        conn.execute(
-            "UPDATE meta SET value = ? WHERE key = 'schema_version'",
-            (str(SCHEMA_VERSION),),
-        )
+        try:
+            current_version = int(row["value"])
+        except (TypeError, ValueError):
+            current_version = 0
+        # 只向前升级，不覆盖意外出现的更高版本号。
+        if current_version < SCHEMA_VERSION:
+            conn.execute(
+                "UPDATE meta SET value = ? WHERE key = 'schema_version'",
+                (str(SCHEMA_VERSION),),
+            )
     conn.commit()
 
 

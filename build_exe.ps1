@@ -1,17 +1,17 @@
 ﻿# Copyright (c) iGroup. All rights reserved.
 # @author Kai @date 2026/10/26 10:43
 # @description 打包单 EXE 考勤助手及内置看板静态资源。
-# 打出单文件 exe（方便发给同事）以及目录版（IT 部署，冷启动更快）。
+# 默认只打单文件 exe。目录版冷启动更快，但只有显式传入 -OnedirOnly 才打。
 # Usage:
 #   powershell -ExecutionPolicy Bypass -File .\build_exe.ps1
-#   powershell -ExecutionPolicy Bypass -File .\build_exe.ps1 -OnefileOnly
 #   powershell -ExecutionPolicy Bypass -File .\build_exe.ps1 -OnedirOnly
 
 param(
     [switch]$OnefileOnly,
     [switch]$OnedirOnly,
     [string]$OutputDirectory = "dist",
-    [switch]$ValidateOnly
+    [switch]$ValidateOnly,
+    [switch]$Clean
 )
 
 $ErrorActionPreference = "Stop"
@@ -121,25 +121,27 @@ $commonArgs = @(
     "--hidden-import", "comtypes.client",
     "--hidden-import", "comtypes.gen.UIAutomationClient",
     "--collect-submodules", "comtypes.gen",
-    # 新设备滑块验证要嵌入网页，不能再排除 WebEngine。
-    "--hidden-import", "PySide6.QtWebChannel",
-    "--hidden-import", "PySide6.QtWebEngineCore",
-    "--hidden-import", "PySide6.QtWebEngineWidgets",
+    # 新设备滑块改由本机浏览器完成，不再把 Qt 网页引擎打进安装包。
+    # @author Kai @date 2026/12/17 09:56
+    "--exclude-module", "PySide6.QtWebChannel",
+    "--exclude-module", "PySide6.QtWebEngineCore",
+    "--exclude-module", "PySide6.QtWebEngineWidgets",
     "--exclude-module", "PySide6.QtWebEngineQuick",
     "--exclude-module", "PySide6.Qt3DCore",
     "--exclude-module", "PySide6.Qt3DRender",
     "--exclude-module", "PySide6.QtBluetooth",
     "--exclude-module", "PySide6.QtMultimedia",
     "--exclude-module", "PySide6.QtPdf",
+    # 不跑 UPX。压缩对这个包几乎没收益，却会把每次打包拖得很久。
+    # @author Kai @date 2026/12/16 17:55
+    "--noupx",
     $entry
 )
 
-$buildOnefile = -not $OnedirOnly
-$buildOnedir = -not $OnefileOnly
-if ($OnefileOnly -and $OnedirOnly) {
-    $buildOnefile = $true
-    $buildOnedir = $true
-}
+# 默认只打单文件。目录版需要显式 -OnedirOnly；两个开关同时给出时两种都打。
+# @author Kai @date 2026/12/16 16:44
+$buildOnedir = [bool]$OnedirOnly
+$buildOnefile = -not $OnedirOnly -or [bool]$OnefileOnly
 
 function Write-UserReadme {
     param([string]$Path)
@@ -162,9 +164,13 @@ function Write-UserReadme {
     ) | Set-Content -Path $Path -Encoding UTF8
 }
 
+# 默认沿用上次的分析缓存。只有 -Clean 才整包重来。
+# @author Kai @date 2026/12/16 17:55
+if ($Clean) { $commonArgs = @("--clean") + $commonArgs }
+
 if ($buildOnefile) {
     Write-Host "==> Building onefile exe (please wait) ..."
-    & $venvPython -m PyInstaller --clean --onefile @commonArgs
+    & $venvPython -m PyInstaller --onefile @commonArgs
     if ($LASTEXITCODE -ne 0) {
         Write-Error "PyInstaller onefile failed"
         exit 1
@@ -176,7 +182,7 @@ if ($buildOnedir) {
     if ($buildOnefile) {
         & $venvPython -m PyInstaller --onedir @commonArgs
     } else {
-        & $venvPython -m PyInstaller --clean --onedir @commonArgs
+        & $venvPython -m PyInstaller --onedir @commonArgs
     }
     if ($LASTEXITCODE -ne 0) {
         Write-Error "PyInstaller onedir failed"
@@ -214,4 +220,8 @@ if ($buildOnedir) {
     Write-Host "  ONEDIR  : $(Join-Path $dist 'AttendanceHelper\AttendanceHelper.exe')"
 }
 Write-Host "  TIP     : $readme"
-Write-Host "Share dist\AttendanceHelper.exe with colleagues; give IT the AttendanceHelper folder."
+if ($buildOnedir) {
+    Write-Host "Share dist\AttendanceHelper.exe with colleagues; give IT the AttendanceHelper folder."
+} else {
+    Write-Host "Share dist\AttendanceHelper.exe with colleagues."
+}

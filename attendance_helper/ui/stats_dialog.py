@@ -35,78 +35,27 @@ from ..attendance import AttendanceSummary, fetch_attendance_range
 from ..holiday import DayHolidayInfo, prefetch_holidays
 from ..paths import LOG
 from ..util import format_duration, format_hm
+from .theme import COLORS, apply_dialog_theme
 
 WEEKDAY_HEADERS = ["一", "二", "三", "四", "五", "六", "日"]
 
-# 暗色日历配色
-C_TODAY_BG = QColor("#1A3D32")
-C_EMPTY = QColor("#151A22")
-C_DAY_BG = QColor("#1C2430")
-C_WEEKEND_BG = QColor("#1A2030")
-C_HOLIDAY_BG = QColor("#2A1C24")
-C_MAKEUP_BG = QColor("#2A241C")
-C_MUTED = QColor("#8B95A5")
-C_OK = QColor("#4ADE80")
-C_MISS = QColor("#FBBF24")
-C_ERR = QColor("#F87171")
-C_FUTURE = QColor("#6B7280")
-C_HOLIDAY_FG = QColor("#FB7185")
-C_WEEKEND_FG = QColor("#94A3B8")
-C_VALID = QColor("#34D399")
-C_INVALID = QColor("#FB7185")
-C_WARN = QColor("#FBBF24")
-
-# 对话框整体暗色样式
-DIALOG_QSS = """
-QDialog {
-    background-color: #0F141B;
-    color: #E5E7EB;
-}
-QLabel {
-    color: #E5E7EB;
-}
-QPushButton {
-    background-color: #243044;
-    color: #E5E7EB;
-    border: 1px solid #334155;
-    border-radius: 6px;
-    padding: 6px 12px;
-}
-QPushButton:hover {
-    background-color: #2E3C54;
-}
-QPushButton:disabled {
-    color: #6B7280;
-    background-color: #1A2230;
-}
-QDialogButtonBox QPushButton {
-    min-width: 72px;
-}
-QFrame#metricsFrame {
-    background-color: #161D28;
-    border: 1px solid #2A3548;
-    border-radius: 8px;
-}
-QTableWidget {
-    background-color: #121820;
-    gridline-color: #2A3548;
-    border: 1px solid #2A3548;
-    outline: none;
-    color: #E5E7EB;
-}
-QHeaderView::section {
-    background-color: #1A2332;
-    color: #CBD5E1;
-    border: none;
-    border-right: 1px solid #2A3548;
-    border-bottom: 1px solid #2A3548;
-    padding: 4px;
-    font-weight: 600;
-}
-QTableWidget::item {
-    color: #E5E7EB;
-}
-"""
+# 日历语义色全部来自全局设计令牌。
+C_TODAY_BG = QColor(COLORS["success_soft"])
+C_EMPTY = QColor(COLORS["surface_input"])
+C_DAY_BG = QColor(COLORS["surface"])
+C_WEEKEND_BG = QColor(COLORS["surface_alt"])
+C_HOLIDAY_BG = QColor(COLORS["danger_soft"])
+C_MAKEUP_BG = QColor(COLORS["warning_soft"])
+C_MUTED = QColor(COLORS["muted"])
+C_OK = QColor(COLORS["success"])
+C_MISS = QColor(COLORS["warning"])
+C_ERR = QColor(COLORS["danger"])
+C_FUTURE = QColor(COLORS["subtle"])
+C_HOLIDAY_FG = QColor(COLORS["danger"])
+C_WEEKEND_FG = QColor(COLORS["muted"])
+C_VALID = QColor(COLORS["success"])
+C_INVALID = QColor(COLORS["danger"])
+C_WARN = QColor(COLORS["warning"])
 
 
 def week_days(anchor: Optional[date] = None) -> list[date]:
@@ -455,6 +404,8 @@ class StatsDialog(QDialog):
 
     def __init__(self, kind: str = "week", parent: Optional[QWidget] = None) -> None:
         super().__init__(parent)
+        self.setObjectName("StatsDialog")
+        apply_dialog_theme(self)
         self._kind = "week" if kind == "week" else "month"
         # 真实「今天」：高亮 / 未来日判断
         self._today = date.today()
@@ -473,7 +424,6 @@ class StatsDialog(QDialog):
         self.setWindowTitle(f"考勤助手 · {title}")
         self.setMinimumSize(980 if self._kind == "month" else 1040, 520 if self._kind == "month" else 380)
         self.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint, True)
-        self.setStyleSheet(DIALOG_QSS)
 
         range_tip = (
             f"{self._days[0].isoformat()} ~ {self._days[-1].isoformat()}"
@@ -484,7 +434,7 @@ class StatsDialog(QDialog):
         # 周视图顶部标题（月视图用导航条年月）
         self.lbl_week_title = QLabel("本周统计")
         self.lbl_week_title.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.lbl_week_title.setStyleSheet("font-size:15px; font-weight:600; color:#F3F4F6;")
+        self.lbl_week_title.setObjectName("PageTitle")
 
         # 横向指标条：标签在上、数值在下
         self._metric_labels: list[QLabel] = []
@@ -503,11 +453,11 @@ class StatsDialog(QDialog):
             if idx < len(placeholder) - 1:
                 sep = QFrame()
                 sep.setFrameShape(QFrame.Shape.VLine)
-                sep.setStyleSheet("background:#2A3548; max-width:1px;")
+                sep.setObjectName("MetricSeparator")
                 metrics_layout.addWidget(sep)
 
         self.lbl_progress = QLabel(f"范围：{range_tip}")
-        self.lbl_progress.setStyleSheet("color:#94A3B8; font-size:12px;")
+        self.lbl_progress.setObjectName("ProgressStatus")
         self.lbl_progress.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
 
         # 月份切换条（仅月视图）
@@ -516,7 +466,7 @@ class StatsDialog(QDialog):
         self.btn_next = QPushButton("下月 ▶")
         self.lbl_month = QLabel(self._month_label())
         self.lbl_month.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.lbl_month.setStyleSheet("font-size:15px; font-weight:600; color:#F3F4F6;")
+        self.lbl_month.setObjectName("DateTitle")
         self.btn_prev.clicked.connect(lambda: self._shift_month(-1))
         self.btn_next.clicked.connect(lambda: self._shift_month(1))
         self.nav_row.addWidget(self.btn_prev)
@@ -547,7 +497,8 @@ class StatsDialog(QDialog):
         bottom.addWidget(buttons)
 
         layout = QVBoxLayout(self)
-        layout.setSpacing(8)
+        layout.setContentsMargins(22, 20, 22, 18)
+        layout.setSpacing(12)
         if self._kind == "month":
             layout.addLayout(self.nav_row)
         else:
@@ -575,10 +526,10 @@ class StatsDialog(QDialog):
         col.setSpacing(4)
         lbl_name = QLabel(name)
         lbl_name.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        lbl_name.setStyleSheet("color:#94A3B8; font-size:11px;")
+        lbl_name.setObjectName("MetricLabel")
         lbl_val = QLabel("--")
         lbl_val.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        lbl_val.setStyleSheet("color:#F8FAFC; font-size:14px; font-weight:600;")
+        lbl_val.setObjectName("StatsMetricValue")
         col.addWidget(lbl_name)
         col.addWidget(lbl_val)
         return cell, lbl_name, lbl_val
@@ -761,15 +712,13 @@ class StatsDialog(QDialog):
         notice = build_validity_notice(
             self._records, self._holidays, self._days, self._today
         )
+        self.lbl_progress.setProperty(
+            "state", "warning" if notice and "无效" in notice else "normal"
+        )
+        self.lbl_progress.style().unpolish(self.lbl_progress)
+        self.lbl_progress.style().polish(self.lbl_progress)
         if notice:
             tip = tip + "\n" + notice
-            self.lbl_progress.setStyleSheet(
-                "color:#FBBF24; font-size:12px;"
-                if "无效" in notice
-                else "color:#94A3B8; font-size:12px;"
-            )
-        else:
-            self.lbl_progress.setStyleSheet("color:#94A3B8; font-size:12px;")
         self.lbl_progress.setText(tip)
         self._paint_calendar()
 
