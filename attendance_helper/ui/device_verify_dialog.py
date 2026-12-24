@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import secrets
 import threading
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -53,6 +54,11 @@ function boot() {{
   if (!window.initAliyunCaptcha) {{
     if (++bootAttempts > 150) {{
       document.body.innerText = "验证码组件加载超时，请检查网络后刷新页面。";
+      fetch("/error/__CALLBACK_TOKEN__", {{
+        method: "POST",
+        headers: {{"Content-Type": "text/plain;charset=utf-8"}},
+        body: "验证码组件加载超时，请检查网络后重试"
+      }}).catch(function() {{}});
       return;
     }}
     setTimeout(boot, 200);
@@ -64,7 +70,7 @@ function boot() {{
     element: "#captcha-element",
     button: "#captcha-button",
     success: function(value) {{
-      fetch("/done", {{
+      fetch("/done/__CALLBACK_TOKEN__", {{
         method: "POST",
         headers: {{"Content-Type": "text/plain;charset=utf-8"}},
         body: String(value || "")
@@ -105,6 +111,8 @@ class _CaptchaCallback:
 
     def __init__(self) -> None:
         self.param = ""
+        self.error = ""
+        self.token = secrets.token_urlsafe(24)
         self.done = threading.Event()
         self._httpd: Optional[ThreadingHTTPServer] = None
         self.port = 0
@@ -116,10 +124,10 @@ class _CaptchaCallback:
         class _Handler(BaseHTTPRequestHandler):
             def do_GET(self) -> None:  # noqa: N802
                 path = urlparse(self.path).path
-                if path != "/captcha":
+                if path != f"/captcha/{holder.token}":
                     self.send_error(404)
                     return
-                body = _CAPTCHA_HTML.encode("utf-8")
+                body = _CAPTCHA_HTML.replace("__CALLBACK_TOKEN__", holder.token).encode("utf-8")
                 self.send_response(200)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
                 self.send_header("Content-Length", str(len(body)))
@@ -130,9 +138,15 @@ class _CaptchaCallback:
                 path = urlparse(self.path).path
                 length = int(self.headers.get("Content-Length", "0") or 0)
                 raw = self.rfile.read(length).decode("utf-8", errors="replace")
-                if path == "/done":
+                if path == f"/done/{holder.token}":
                     holder.param = raw.strip()
                     holder.done.set()
+                elif path == f"/error/{holder.token}":
+                    holder.error = raw.strip() or "验证码组件加载失败"
+                    holder.done.set()
+                else:
+                    self.send_error(404)
+                    return
                 self.send_response(204)
                 self.end_headers()
 
@@ -192,6 +206,7 @@ class _CaptchaDialog(QDialog):
         apply_dialog_theme(self)
         # 滑块通过后的 captchaVerifyParam
         self.param = ""
+        self.error = ""
         self.setWindowTitle("新设备安全验证")
         self.resize(460, 180)
         layout = QVBoxLayout(self)
@@ -207,7 +222,7 @@ class _CaptchaDialog(QDialog):
         layout.addWidget(buttons)
         self._callback = _CaptchaCallback()
         self._callback.start()
-        captcha_url = f"http://127.0.0.1:{self._callback.port}/captcha"
+        captcha_url = f"http://127.0.0.1:{self._callback.port}/captcha/{self._callback.token}"
         # 浏览器启动也可能等待系统默认浏览器进程，不能阻塞 Qt 主线程。
         threading.Thread(
             target=webbrowser.open,
@@ -231,6 +246,7 @@ class _CaptchaDialog(QDialog):
         if not self._callback.done.is_set():
             return
         self.param = self._callback.param
+        self.error = self._callback.error
         self._timer.stop()
         self._timeout.stop()
         self._callback.stop()
@@ -242,6 +258,7 @@ class _CaptchaDialog(QDialog):
     def _on_timeout(self) -> None:
         """滑块长时间未完成时退出等待，避免登录流程无限挂起。"""
         self.param = ""
+        self.error = "滑块验证等待超时，请检查网络后重试"
         self._callback.stop()
         self.reject()
 
@@ -275,6 +292,8 @@ def collect_captcha_param() -> str:
     def ask() -> str:
         dialog = _CaptchaDialog()
         dialog.exec()
+        if dialog.error:
+            raise RuntimeError(dialog.error)
         return dialog.param
 
     return str(_on_ui_thread(ask) or "")
