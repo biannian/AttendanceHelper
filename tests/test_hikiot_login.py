@@ -134,6 +134,18 @@ class RefreshTokenTest(unittest.TestCase):
     @patch("attendance_helper.hikiot_login.save_env_map")
     @patch("attendance_helper.hikiot_login.requests.request")
     @patch("attendance_helper.hikiot_login.requests.post")
+    @patch("attendance_helper.hikiot_login.select_current_team", return_value="TEAM-1")
+    @patch("attendance_helper.hikiot_login._password_login", return_value="checked-token")
+    def test_validate_credentials_checks_login_and_restores_existing_account(self, password_login, _team):
+        from attendance_helper.hikiot_login import validate_credentials
+
+        S.attendance_username = "old-user"
+        S.attendance_password = "old-password"
+        self.assertIn("验证", validate_credentials("13000000000", "new-password"))
+        self.assertEqual(S.attendance_username, "old-user")
+        self.assertEqual(S.attendance_password, "old-password")
+        password_login.assert_called_once()
+
     def test_new_device_sends_sms_then_code_login(
         self,
         login_post,
