@@ -306,10 +306,12 @@ class SettingsDialog(QDialog):
         self._credential_check_worker = None
         if error is not None:
             self._verified_login_credentials = None
+            self._credential_verification_failed = (username, password)
             self.lbl_login_verify.setText(f"验证失败：{error}")
             self.lbl_login_verify.setToolTip(str(error))
             return
         self._verified_login_credentials = (username, password)
+        self._credential_verification_failed = None
         # 验证时已换取并保存 Token，回填到隐藏输入框，避免新设备下次启动重复短信验证。
         if result:
             self.ed_token.setText(str(result))
@@ -1039,6 +1041,7 @@ class SettingsDialog(QDialog):
             env.get("ATTENDANCE_PASSWORD", ""),
         )
         self._verified_login_credentials = None
+        self._credential_verification_failed = None
         # 回填看板独立令牌，避免覆盖考勤和 AI 凭据。
         hub_config = load_config_dict()
 
@@ -1190,9 +1193,16 @@ class SettingsDialog(QDialog):
         header_id = (
             self.ed_door_header_id.text().strip() or DEFAULT_DOOR_DEVICE_ID
         )
+        if getattr(self, "_credential_check_running", False):
+            QMessageBox.information(self, "正在验证", "账号验证尚未完成，请等待验证结果后再保存。")
+            return
         if username and password:
             initial = getattr(self, "_initial_login_credentials", ("", ""))
             verified = getattr(self, "_verified_login_credentials", None)
+            failed = getattr(self, "_credential_verification_failed", None)
+            if failed == (username, password):
+                QMessageBox.warning(self, "账号验证失败", "当前账号密码上次验证未通过，请修正后重新验证，不能直接保存。")
+                return
             credentials_changed = (username, password) != initial
             needs_first_login_check = not token and verified != (username, password)
             if needs_first_login_check or (credentials_changed and verified != (username, password)):
