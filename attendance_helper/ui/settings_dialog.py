@@ -1028,6 +1028,11 @@ class SettingsDialog(QDialog):
     def _load_values(self) -> None:
         """从磁盘填充表单。"""
         env = read_env_map()
+        self._initial_login_credentials = (
+            env.get("ATTENDANCE_USERNAME", ""),
+            env.get("ATTENDANCE_PASSWORD", ""),
+        )
+        self._verified_login_credentials = None
         # 回填看板独立令牌，避免覆盖考勤和 AI 凭据。
         hub_config = load_config_dict()
 
@@ -1182,8 +1187,10 @@ class SettingsDialog(QDialog):
         if username and password:
             initial = getattr(self, "_initial_login_credentials", ("", ""))
             verified = getattr(self, "_verified_login_credentials", None)
-            if (username, password) != initial and (username, password) != verified:
-                QMessageBox.warning(self, "请先验证账号", "账号或密码已修改。请先点击「验证账号密码」，确认登录成功后再保存。")
+            credentials_changed = (username, password) != initial
+            needs_first_login_check = not token and verified != (username, password)
+            if needs_first_login_check or (credentials_changed and verified != (username, password)):
+                QMessageBox.warning(self, "请先验证账号", "首次配置或修改账号密码时，请先点击「验证账号密码」，确认登录成功后再保存。")
                 return
         if not token and not (username and password):
             QMessageBox.warning(
