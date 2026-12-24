@@ -63,7 +63,7 @@ function boot() {{
     }}
     setTimeout(boot, 200);
     return;
-  }}}
+  }}
   initAliyunCaptcha({{
     SceneId: "{_CAPTCHA_SCENE}",
     mode: "embed",
