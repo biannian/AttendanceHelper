@@ -17,6 +17,11 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Checkout Desk Hub shared module
+        uses: actions/checkout@v4
+        with:
+          repository: biannian/desk_hub
+          path: desk_hub
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
