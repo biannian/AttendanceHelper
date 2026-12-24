@@ -313,7 +313,7 @@ class SettingsDialog(QDialog):
         # 验证时已换取并保存 Token，回填到隐藏输入框，避免新设备下次启动重复短信验证。
         if result:
             self.ed_token.setText(str(result))
-        self.lbl_login_verify.setText("验证通过 · 已保存登录令牌")
+        self.lbl_login_verify.setText("验证通过 · 保存设置时写入令牌")
         self.lbl_login_verify.setToolTip("账号密码正确，已成功进入团队。")
 
     def _build_ambient_tab(self) -> QWidget:
