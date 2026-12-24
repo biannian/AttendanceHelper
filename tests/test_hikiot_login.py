@@ -131,9 +131,6 @@ class RefreshTokenTest(unittest.TestCase):
         self.assertEqual(attendance_get.call_count, 2)
         self.assertIn("new-token", attendance_get.call_args.kwargs["headers"]["authorization"])
 
-    @patch("attendance_helper.hikiot_login.save_env_map")
-    @patch("attendance_helper.hikiot_login.requests.request")
-    @patch("attendance_helper.hikiot_login.requests.post")
     @patch("attendance_helper.hikiot_login._password_login", side_effect=RuntimeError("账号或密码错误"))
     def test_validate_credentials_surfaces_wrong_password_and_restores_existing_account(self, _login):
         from attendance_helper.hikiot_login import validate_credentials
@@ -152,11 +149,14 @@ class RefreshTokenTest(unittest.TestCase):
 
         S.attendance_username = "old-user"
         S.attendance_password = "old-password"
-        self.assertIn("验证", validate_credentials("13000000000", "new-password"))
+        self.assertEqual(validate_credentials("13000000000", "new-password"), "checked-token")
         self.assertEqual(S.attendance_username, "old-user")
         self.assertEqual(S.attendance_password, "old-password")
         password_login.assert_called_once()
 
+    @patch("attendance_helper.hikiot_login.save_env_map")
+    @patch("attendance_helper.hikiot_login.requests.request")
+    @patch("attendance_helper.hikiot_login.requests.post")
     def test_new_device_sends_sms_then_code_login(
         self,
         login_post,
